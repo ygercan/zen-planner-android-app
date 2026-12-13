@@ -33,7 +33,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 data class PlannerUiState(
-    val planner: PlannerState = SeedData.createSeedData(),
+    val planner: PlannerState = SeedData.createEmptyState(),
     val activeTab: TabId = TabId.TODAY,
     val selectedDateIso: String = DateUtils.getTodayIso(),
     val weekDays: List<WeekDayInfo> = DateUtils.getWeekDays(DateUtils.getTodayIso()),
@@ -765,11 +765,6 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         return true
     }
 
-    fun resetDemo() {
-        val fresh = SeedData.createSeedData()
-        mutate(newTab = TabId.TODAY, newDateIso = DateUtils.getTodayIso()) { fresh }
-    }
-
     fun clearAllData() {
         val empty = SeedData.createEmptyState()
         mutate(newDateIso = DateUtils.getTodayIso()) { prev ->
@@ -976,7 +971,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         when (val check = AppUpdateManager.verifyDownloadedApk(context.applicationContext, file)) {
             is ApkPrecheckResult.SignatureMismatch -> {
                 _updateState.value = UpdateState.Error(
-                    "İmza uyuşmazlığı: İndirilen sürüm (${release.tagName}) telefonunuzdaki mevcut uygulamadan farklı bir anahtarla imzalanmış. Önce Ayarlar > Yedek Paylaş ile verinizi yedekleyin, mevcut uygulamayı kaldırıp bu sürümü tarayıcıdan kurun.",
+                    "İmza uyuşmazlığı tespit edildi (Mevcut: ${check.installedShort} ≠ Yeni: ${check.apkShort}). GitHub Secrets altına sabit ANDROID_KEYSTORE_BASE64 eklenmediği için her derleme farklı imza üretiyor. Verilerinizi yedekleyip mevcut uygulamayı kaldırarak yeni sürümü kurabilirsiniz.",
                     release
                 )
                 return

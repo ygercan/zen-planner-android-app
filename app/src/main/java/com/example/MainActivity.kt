@@ -62,7 +62,6 @@ fun ZenPlannerApp(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var settingsOpen by remember { mutableStateOf(false) }
-    var settingsOpenImport by remember { mutableStateOf(false) }
     var moreHubOpen by remember { mutableStateOf(false) }
     var quickAddOpen by remember { mutableStateOf(false) }
     var updateSheetOpen by remember { mutableStateOf(false) }
@@ -85,6 +84,17 @@ fun ZenPlannerApp(
                 try {
                     context.startActivity(event.confirmIntent)
                 } catch (_: Exception) {
+                    try {
+                        event.confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(event.confirmIntent)
+                    } catch (err: Exception) {
+                        UpdateInstallBus.emit(
+                            InstallEvent.Failed(
+                                -1,
+                                "Kurulum onay ekranı açılamadı (${err.localizedMessage ?: "bilinmeyen hata"})."
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -170,27 +180,22 @@ fun ZenPlannerApp(
                             activeTab = uiState.activeTab,
                             activeLabel = activeModuleLabel,
                             isSecondaryModule = isSecondaryActive,
+                            isSettingsOpen = settingsOpen,
                             selectedDateIso = uiState.selectedDateIso,
                             themeMode = uiState.planner.themeMode,
                             remindersEnabled = uiState.planner.remindersEnabled,
-                            onBackToToday = { viewModel.setActiveTab(homeTab) },
+                            onBack = {
+                                if (settingsOpen) {
+                                    settingsOpen = false
+                                } else {
+                                    viewModel.setActiveTab(homeTab)
+                                }
+                            },
                             onOpenReminders = { remindersSheetOpen = true },
                             onCycleTheme = { viewModel.cycleThemeMode() },
-                            onOpenSettings = {
-                                settingsOpenImport = false
-                                settingsOpen = true
-                            },
-                            onExportBackup = {
-                                shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
-                            },
-                            onImportBackup = {
-                                settingsOpenImport = true
-                                settingsOpen = true
-                            },
-                            onResetDemo = { viewModel.resetDemo() },
-                            onClearAll = { viewModel.clearAllData() }
+                            onOpenSettings = { settingsOpen = true }
                         )
-                        if (!updateBannerDismissed) {
+                        if (!settingsOpen && !updateBannerDismissed) {
                             UpdateAvailableBanner(
                                 updateState = updateState,
                                 onOpenSheet = { updateSheetOpen = true },
@@ -211,7 +216,20 @@ fun ZenPlannerApp(
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
                     ) {
-                        Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
+                        if (settingsOpen) {
+                            SettingsScreen(
+                                uiState = uiState,
+                                updateState = updateState,
+                                viewModel = viewModel,
+                                onOpenReminders = { remindersSheetOpen = true },
+                                onOpenUpdateSheet = { updateSheetOpen = true },
+                                onExportJson = {
+                                    shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                                },
+                                onBack = { settingsOpen = false }
+                            )
+                        } else {
+                            Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
                             when (tab) {
                                 TabId.TODAY -> TodayScreen(
                                     uiState = uiState,
@@ -289,6 +307,7 @@ fun ZenPlannerApp(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
@@ -299,7 +318,7 @@ fun ZenPlannerApp(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 148.dp, start = 16.dp, end = 16.dp)
+                    .padding(bottom = if (settingsOpen) 24.dp else 148.dp, start = 16.dp, end = 16.dp)
             ) { data ->
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -335,45 +354,43 @@ fun ZenPlannerApp(
                 }
             }
 
-            // 4. Context-Aware Floating Action Button
-            ZenContextFab(
-                activeTab = uiState.activeTab,
-                onClick = {
-                    if (uiState.activeTab == TabId.NOTES) {
-                        val id = viewModel.createNote()
-                        selectedNoteId = id
-                    } else {
-                        quickAddOpen = true
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 18.dp, bottom = 84.dp)
-            )
+            // 4. Context-Aware Floating Action Button & Bottom Bar (hidden on full-screen Settings)
+            if (!settingsOpen) {
+                ZenContextFab(
+                    activeTab = uiState.activeTab,
+                    onClick = {
+                        if (uiState.activeTab == TabId.NOTES) {
+                            val id = viewModel.createNote()
+                            selectedNoteId = id
+                        } else {
+                            quickAddOpen = true
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 18.dp, bottom = 84.dp)
+                )
 
-            // 5. Floating Frosted Bottom Navigation Bar (4 Primary + Diğer)
-            FloatingFrostedBottomBar(
-                primaryModules = primaryModules,
-                activeTab = uiState.activeTab,
-                hasSecondaryModules = secondaryModules.isNotEmpty(),
-                isSecondaryActive = isSecondaryActive,
-                onSelectTab = { viewModel.setActiveTab(it) },
-                onOpenMore = { moreHubOpen = true },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+                FloatingFrostedBottomBar(
+                    primaryModules = primaryModules,
+                    activeTab = uiState.activeTab,
+                    hasSecondaryModules = secondaryModules.isNotEmpty(),
+                    isSecondaryActive = isSecondaryActive,
+                    onSelectTab = { viewModel.setActiveTab(it) },
+                    onOpenMore = { moreHubOpen = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
 
-            // 6. Modal Bottom Sheets
+            // 5. Modal Bottom Sheets
             if (moreHubOpen) {
                 ModulesHubSheet(
                     uiState = uiState,
                     secondaryModules = secondaryModules,
                     activeTab = uiState.activeTab,
                     onSelectModule = { viewModel.setActiveTab(it) },
-                    onOpenSettings = {
-                        settingsOpenImport = false
-                        settingsOpen = true
-                    },
+                    onOpenSettings = { settingsOpen = true },
                     onDismiss = { moreHubOpen = false }
                 )
             }
@@ -400,20 +417,6 @@ fun ZenPlannerApp(
                     viewModel = viewModel,
                     onDeletedWithUndo = ::showUndoSnackbar,
                     onDismiss = { activeLongPressItem = null }
-                )
-            }
-
-            if (settingsOpen) {
-                SettingsSheet(
-                    uiState = uiState,
-                    updateState = updateState,
-                    viewModel = viewModel,
-                    initialImportExpanded = settingsOpenImport,
-                    onOpenUpdateSheet = { updateSheetOpen = true },
-                    onDismiss = { settingsOpen = false },
-                    onExportJson = {
-                        shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
-                    }
                 )
             }
 

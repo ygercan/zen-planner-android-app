@@ -432,6 +432,21 @@ object AppUpdateManager {
         return digest.joinToString("") { "%02X".format(it) }
     }
 
+    @Suppress("DEPRECATION")
+    fun getInstalledSigningShort(context: Context): String? {
+        return try {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val info = context.packageManager.getPackageInfo(context.packageName, flags)
+            extractSigningSha256(info)?.take(8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun extractVersionCode(pkgInfo: PackageInfo): Long {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             pkgInfo.longVersionCode
@@ -506,7 +521,7 @@ object AppUpdateManager {
                     setAppPackageName(appContext.packageName)
                     setSize(apkFile.length())
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                     }
                 }
                 val sessionId = packageInstaller.createSession(params)

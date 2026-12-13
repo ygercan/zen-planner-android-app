@@ -69,22 +69,18 @@ fun MobileTopBar(
     activeTab: TabId,
     activeLabel: String,
     isSecondaryModule: Boolean,
+    isSettingsOpen: Boolean,
     selectedDateIso: String,
     themeMode: ThemeMode,
     remindersEnabled: Boolean,
-    onBackToToday: () -> Unit,
+    onBack: () -> Unit,
     onOpenReminders: () -> Unit,
     onCycleTheme: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onResetDemo: () -> Unit,
-    onClearAll: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
-    val accent = tabAccent(activeTab, colors)
-    var menuExpanded by remember { mutableStateOf(false) }
+    val accent = if (isSettingsOpen) colors.accentWork else tabAccent(activeTab, colors)
 
     Row(
         modifier = Modifier
@@ -99,15 +95,15 @@ fun MobileTopBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f)
         ) {
-            if (isSecondaryModule) {
+            if (isSettingsOpen || isSecondaryModule) {
                 FrostedIconButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Bugün ekranına dön",
+                    contentDescription = if (isSettingsOpen) "Ayarlardan çık" else "Bugün ekranına dön",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onBackToToday()
+                        onBack()
                     },
-                    modifier = Modifier.testTag("secondary_back_button")
+                    modifier = Modifier.testTag(if (isSettingsOpen) "settings_back_button" else "secondary_back_button")
                 )
             } else {
                 Box(
@@ -134,14 +130,22 @@ fun MobileTopBar(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (activeTab == TabId.TODAY) "Zen Planner" else activeLabel,
+                    text = when {
+                        isSettingsOpen -> "Ayarlar"
+                        activeTab == TabId.TODAY -> "Zen Planner"
+                        else -> activeLabel
+                    },
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = tabSubtitle(activeTab, selectedDateIso),
+                    text = if (isSettingsOpen) {
+                        "Modüller, yedekleme ve tercihler"
+                    } else {
+                        tabSubtitle(activeTab, selectedDateIso)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     maxLines = 1,
@@ -154,25 +158,27 @@ fun MobileTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.TopEnd) {
-                FrostedIconButton(
-                    icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
-                    contentDescription = "Hatırlatıcılar ve bildirimler",
-                    tint = if (remindersEnabled) accent else colors.inkMuted,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenReminders()
-                    },
-                    modifier = Modifier.testTag("reminders_button")
-                )
-                if (remindersEnabled) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = (-10).dp, y = 10.dp)
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(colors.accentPrivate)
+            if (!isSettingsOpen) {
+                Box(contentAlignment = Alignment.TopEnd) {
+                    FrostedIconButton(
+                        icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                        contentDescription = "Hatırlatıcılar ve bildirimler",
+                        tint = if (remindersEnabled) accent else colors.inkMuted,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenReminders()
+                        },
+                        modifier = Modifier.testTag("reminders_button")
                     )
+                    if (remindersEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (-10).dp, y = 10.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentPrivate)
+                        )
+                    }
                 }
             }
 
@@ -191,66 +197,16 @@ fun MobileTopBar(
                 modifier = Modifier.testTag("theme_cycle_button")
             )
 
-            Box {
+            if (!isSettingsOpen) {
                 FrostedIconButton(
-                    icon = Icons.Outlined.Tune,
-                    contentDescription = "Ayarlar ve profil menüsü",
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = "Ayarlar sayfasını aç",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        menuExpanded = true
+                        onOpenSettings()
                     },
-                    modifier = Modifier.testTag("profile_menu_button")
+                    modifier = Modifier.testTag("settings_button")
                 )
-
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    containerColor = colors.sheetSurface,
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Ayarlar & Modüller", color = colors.inkPrimary) },
-                        leadingIcon = { Icon(Icons.Outlined.Settings, null, tint = colors.inkPrimary) },
-                        onClick = {
-                            menuExpanded = false
-                            onOpenSettings()
-                        },
-                        modifier = Modifier.testTag("settings_button")
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Yedeği Paylaş (JSON)", color = colors.inkPrimary) },
-                        leadingIcon = { Icon(Icons.Outlined.FileUpload, null, tint = colors.inkPrimary) },
-                        onClick = {
-                            menuExpanded = false
-                            onExportBackup()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Yedekten Yükle", color = colors.inkPrimary) },
-                        leadingIcon = { Icon(Icons.Outlined.FileDownload, null, tint = colors.inkPrimary) },
-                        onClick = {
-                            menuExpanded = false
-                            onImportBackup()
-                        }
-                    )
-                    HorizontalDivider(color = colors.border)
-                    DropdownMenuItem(
-                        text = { Text("Demo Verisini Sıfırla", color = colors.inkMuted) },
-                        leadingIcon = { Icon(Icons.Outlined.Refresh, null, tint = colors.inkMuted) },
-                        onClick = {
-                            menuExpanded = false
-                            onResetDemo()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Tüm Verileri Temizle", color = colors.accentPrivate) },
-                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = colors.accentPrivate) },
-                        onClick = {
-                            menuExpanded = false
-                            onClearAll()
-                        }
-                    )
-                }
             }
         }
     }

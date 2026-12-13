@@ -18,16 +18,16 @@ class PlannerRepository(context: Context) {
     fun loadState(): PlannerState {
         return try {
             if (!storageFile.exists()) {
-                val seed = SeedData.createSeedData()
-                saveState(seed)
-                seed
+                val empty = SeedData.createEmptyState()
+                saveState(empty)
+                empty
             } else {
                 val raw = storageFile.readText()
                 val decoded = json.decodeFromString(PlannerState.serializer(), raw)
                 decoded.copy(modules = normalizeModules(decoded.modules))
             }
         } catch (_: Exception) {
-            SeedData.createSeedData()
+            SeedData.createEmptyState()
         }
     }
 
