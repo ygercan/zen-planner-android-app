@@ -48,6 +48,8 @@ fun ZenPlannerApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateBannerDismissed by viewModel.updateBannerDismissed.collectAsStateWithLifecycle()
+    val badgeQueue by viewModel.badgeCelebrationQueue.collectAsStateWithLifecycle()
+    val activeCelebrationBadge = badgeQueue.firstOrNull()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -97,9 +99,10 @@ fun ZenPlannerApp(
         ?: uiState.activeTab.defaultLabel
 
     BackHandler(
-        enabled = updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+        enabled = activeCelebrationBadge != null || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
     ) {
         when {
+            activeCelebrationBadge != null -> viewModel.dismissCurrentBadgeCelebration()
             updateSheetOpen -> updateSheetOpen = false
             quickAddOpen -> quickAddOpen = false
             moreHubOpen -> moreHubOpen = false
@@ -381,6 +384,12 @@ fun ZenPlannerApp(
                     onDismiss = { updateSheetOpen = false }
                 )
             }
+
+            // 7. Full-Screen Habit Badge Unlock Celebration Overlay
+            BadgeUnlockCelebrationOverlay(
+                badge = activeCelebrationBadge,
+                onDismiss = { viewModel.dismissCurrentBadgeCelebration() }
+            )
         }
     }
 }

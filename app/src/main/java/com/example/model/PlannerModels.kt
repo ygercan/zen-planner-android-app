@@ -138,7 +138,9 @@ data class WorkoutEntry(
 data class HabitItem(
     val id: String,
     val name: String,
-    val days: List<Boolean> = List(7) { false }
+    val days: List<Boolean> = List(7) { false },
+    val completedDates: List<String> = emptyList(),
+    val bestStreak: Int = 0
 )
 
 @Serializable
@@ -258,7 +260,8 @@ data class PlannerState(
     val modules: List<ModuleConfig> = emptyList(),
     val showFinanceCardOnToday: Boolean = false,
     val githubRepo: String = "",
-    val autoCheckUpdates: Boolean = true
+    val autoCheckUpdates: Boolean = true,
+    val unlockedHabitBadges: List<String> = emptyList()
 )
 
 data class PlannerMetrics(

@@ -120,12 +120,59 @@ object SeedData {
             ),
             weeklyWorkoutGoal = 5,
             habits = listOf(
-                HabitItem("h1", "Güne 500 ml su ile başla", listOf(true, true, true, true, true, true, false)),
-                HabitItem("h2", "30 dk derin okuma", listOf(true, true, false, true, true, true, false)),
-                HabitItem("h3", "22:30 sonrası ekransız", listOf(true, false, true, true, true, false, false)),
-                HabitItem("h4", "Günlük 8.000+ adım", listOf(true, true, true, false, true, true, false)),
-                HabitItem("h5", "Şekersiz beslenme", listOf(true, true, true, true, false, true, false))
+                HabitItem(
+                    id = "h1",
+                    name = "Güne 500 ml su ile başla",
+                    days = listOf(true, true, true, true, true, true, false),
+                    completedDates = (1..6).map { DateUtils.addDays(todayIso, -it) }.sorted(),
+                    bestStreak = 6
+                ),
+                HabitItem(
+                    id = "h2",
+                    name = "30 dk derin okuma",
+                    days = listOf(true, true, false, true, true, true, false),
+                    completedDates = listOf(
+                        DateUtils.addDays(todayIso, -5),
+                        DateUtils.addDays(todayIso, -4),
+                        DateUtils.addDays(todayIso, -2),
+                        DateUtils.addDays(todayIso, -1)
+                    ).sorted(),
+                    bestStreak = 4
+                ),
+                HabitItem(
+                    id = "h3",
+                    name = "22:30 sonrası ekransız",
+                    days = listOf(true, false, true, true, true, false, false),
+                    completedDates = listOf(
+                        DateUtils.addDays(todayIso, -3),
+                        DateUtils.addDays(todayIso, -2),
+                        DateUtils.addDays(todayIso, -1)
+                    ).sorted(),
+                    bestStreak = 3
+                ),
+                HabitItem(
+                    id = "h4",
+                    name = "Günlük 8.000+ adım",
+                    days = listOf(true, true, true, false, true, true, false),
+                    completedDates = listOf(
+                        DateUtils.addDays(todayIso, -4),
+                        DateUtils.addDays(todayIso, -3),
+                        DateUtils.addDays(todayIso, -1)
+                    ).sorted(),
+                    bestStreak = 5
+                ),
+                HabitItem(
+                    id = "h5",
+                    name = "Şekersiz beslenme",
+                    days = listOf(true, true, true, true, false, true, false),
+                    completedDates = listOf(
+                        DateUtils.addDays(todayIso, -2),
+                        DateUtils.addDays(todayIso, -1)
+                    ).sorted(),
+                    bestStreak = 4
+                )
             ),
+            unlockedHabitBadges = listOf("first_spark", "three_day_flow"),
             notes = listOf(
                 NotePage(
                     id = "n1",

@@ -44,6 +44,9 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     private val _updateBannerDismissed = MutableStateFlow(false)
     val updateBannerDismissed: StateFlow<Boolean> = _updateBannerDismissed.asStateFlow()
 
+    private val _badgeCelebrationQueue = MutableStateFlow<List<HabitBadgeId>>(emptyList())
+    val badgeCelebrationQueue: StateFlow<List<HabitBadgeId>> = _badgeCelebrationQueue.asStateFlow()
+
     private var lastUndoSnapshot: PlannerState? = null
 
     init {
@@ -453,12 +456,61 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     // Habits
     fun toggleHabitDay(habitId: String, dayIdx: Int) {
+        val todayIso = DateUtils.getTodayIso()
+        val weekDays = DateUtils.getWeekDays(todayIso)
+        val targetIso = weekDays.getOrNull(dayIdx)?.iso ?: todayIso
+
+        var newlyUnlocked: List<HabitBadgeId> = emptyList()
+
         mutate { s ->
-            s.copy(habits = s.habits.map { h ->
+            val updatedHabits = s.habits.map { h ->
                 if (h.id == habitId) {
-                    h.copy(days = h.days.mapIndexed { idx, v -> if (idx == dayIdx) !v else v })
+                    val dates = HabitStreakEngine.effectiveDateSet(h, weekDays).toMutableSet()
+                    val nowChecked = if (dates.contains(targetIso)) {
+                        dates.remove(targetIso)
+                        false
+                    } else {
+                        dates.add(targetIso)
+                        true
+                    }
+                    val syncedDays = weekDays.mapIndexed { idx, info ->
+                        if (idx == dayIdx) nowChecked else dates.contains(info.iso)
+                    }
+                    val tempHabit = h.copy(
+                        days = syncedDays,
+                        completedDates = dates.sorted()
+                    )
+                    val stats = HabitStreakEngine.computeStats(tempHabit, todayIso, weekDays)
+                    tempHabit.copy(bestStreak = maxOf(h.bestStreak, stats.bestStreak))
                 } else h
-            })
+            }
+
+            val previouslyUnlocked = s.unlockedHabitBadges.toSet()
+            val earnedNow = HabitStreakEngine.evaluateEarnedBadges(updatedHabits, todayIso)
+            val freshBadges = earnedNow.filter { !previouslyUnlocked.contains(it.storageKey) }
+            newlyUnlocked = freshBadges
+
+            val mergedUnlocked = (s.unlockedHabitBadges + freshBadges.map { it.storageKey }).distinct()
+            s.copy(
+                habits = updatedHabits,
+                unlockedHabitBadges = mergedUnlocked
+            )
+        }
+
+        if (newlyUnlocked.isNotEmpty()) {
+            _badgeCelebrationQueue.update { current -> current + newlyUnlocked }
+        }
+    }
+
+    fun dismissCurrentBadgeCelebration() {
+        _badgeCelebrationQueue.update { current ->
+            if (current.isEmpty()) emptyList() else current.drop(1)
+        }
+    }
+
+    fun previewBadgeCelebration(badge: HabitBadgeId) {
+        _badgeCelebrationQueue.update { current ->
+            if (current.contains(badge)) current else current + badge
         }
     }
 
