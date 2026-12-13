@@ -50,7 +50,8 @@ fun SettingsSheet(
     var importExpanded by remember(initialImportExpanded) { mutableStateOf(initialImportExpanded) }
     var importText by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf<String?>(null) }
-    var repoInput by remember(state.githubRepo) { mutableStateOf(state.githubRepo) }
+    val defaultRepo = state.githubRepo.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
+    var repoInput by remember(defaultRepo) { mutableStateOf(defaultRepo) }
     var repoFeedback by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
@@ -224,7 +225,7 @@ fun SettingsSheet(
                 }
 
                 Text(
-                    text = "GitHub deponuzu (örnek: kullanici/zen-planner) girin. Depoda v* etiketiyle Release yayınlandığında uygulama yeni APK'yı indirip kurar.",
+                    text = "GitHub deponuzu (örnek: kullanici/zen-planner) girin. main dalına push veya v* etiketiyle otomatik Release yayınlandığında yeni APK uygulama içinden indirilebilir.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted
                 )

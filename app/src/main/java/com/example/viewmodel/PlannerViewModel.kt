@@ -51,9 +51,13 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         val initialPlanner = _uiState.value.planner
-        if (initialPlanner.autoCheckUpdates && initialPlanner.githubRepo.isNotBlank()) {
+        if (initialPlanner.autoCheckUpdates && effectiveGithubRepo(initialPlanner).isNotBlank()) {
             checkForUpdates(silent = true)
         }
+    }
+
+    private fun effectiveGithubRepo(state: PlannerState = _uiState.value.planner): String {
+        return state.githubRepo.trim().ifEmpty { BuildConfig.DEFAULT_GITHUB_REPO }
     }
 
     private fun uid(prefix: String): String = "$prefix-${UUID.randomUUID().toString().take(8)}"
@@ -724,7 +728,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun checkForUpdates(silent: Boolean = false) {
-        val repo = _uiState.value.planner.githubRepo.trim()
+        val repo = effectiveGithubRepo()
         if (repo.isEmpty()) {
             if (!silent) _updateState.value = UpdateState.NotConfigured
             return

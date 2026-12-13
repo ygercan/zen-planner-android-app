@@ -15,6 +15,14 @@ android {
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
 
+        val rawGithubRepo = (project.findProperty("githubRepo") as String?)?.trim().orEmpty()
+        val safeGithubRepo = if (Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(rawGithubRepo)) {
+            rawGithubRepo
+        } else {
+            ""
+        }
+        buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"$safeGithubRepo\"")
+
         vectorDrawables {
             useSupportLibrary = true
         }
