@@ -26,6 +26,7 @@ import com.example.ui.components.*
 import com.example.ui.screens.*
 import com.example.ui.theme.ZenPlannerTheme
 import com.example.ui.theme.ZenTheme
+import com.example.update.AppUpdateManager
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerViewModel
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ fun ZenPlannerApp(
     viewModel: PlannerViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val updateBannerDismissed by viewModel.updateBannerDismissed.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -53,6 +56,7 @@ fun ZenPlannerApp(
     var settingsOpenImport by remember { mutableStateOf(false) }
     var moreHubOpen by remember { mutableStateOf(false) }
     var quickAddOpen by remember { mutableStateOf(false) }
+    var updateSheetOpen by remember { mutableStateOf(false) }
     var activeLongPressItem by remember { mutableStateOf<LongPressItem?>(null) }
 
     // Contextual screen state shared with QuickAddSheet
@@ -93,9 +97,10 @@ fun ZenPlannerApp(
         ?: uiState.activeTab.defaultLabel
 
     BackHandler(
-        enabled = quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+        enabled = updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
     ) {
         when {
+            updateSheetOpen -> updateSheetOpen = false
             quickAddOpen -> quickAddOpen = false
             moreHubOpen -> moreHubOpen = false
             settingsOpen -> settingsOpen = false
@@ -116,28 +121,37 @@ fun ZenPlannerApp(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    MobileTopBar(
-                        activeTab = uiState.activeTab,
-                        activeLabel = activeModuleLabel,
-                        isSecondaryModule = isSecondaryActive,
-                        selectedDateIso = uiState.selectedDateIso,
-                        themeMode = uiState.planner.themeMode,
-                        onBackToToday = { viewModel.setActiveTab(homeTab) },
-                        onCycleTheme = { viewModel.cycleThemeMode() },
-                        onOpenSettings = {
-                            settingsOpenImport = false
-                            settingsOpen = true
-                        },
-                        onExportBackup = {
-                            shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
-                        },
-                        onImportBackup = {
-                            settingsOpenImport = true
-                            settingsOpen = true
-                        },
-                        onResetDemo = { viewModel.resetDemo() },
-                        onClearAll = { viewModel.clearAllData() }
-                    )
+                    Column {
+                        MobileTopBar(
+                            activeTab = uiState.activeTab,
+                            activeLabel = activeModuleLabel,
+                            isSecondaryModule = isSecondaryActive,
+                            selectedDateIso = uiState.selectedDateIso,
+                            themeMode = uiState.planner.themeMode,
+                            onBackToToday = { viewModel.setActiveTab(homeTab) },
+                            onCycleTheme = { viewModel.cycleThemeMode() },
+                            onOpenSettings = {
+                                settingsOpenImport = false
+                                settingsOpen = true
+                            },
+                            onExportBackup = {
+                                shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                            },
+                            onImportBackup = {
+                                settingsOpenImport = true
+                                settingsOpen = true
+                            },
+                            onResetDemo = { viewModel.resetDemo() },
+                            onClearAll = { viewModel.clearAllData() }
+                        )
+                        if (!updateBannerDismissed) {
+                            UpdateAvailableBanner(
+                                updateState = updateState,
+                                onOpenSheet = { updateSheetOpen = true },
+                                onDismiss = { viewModel.dismissUpdateBanner() }
+                            )
+                        }
+                    }
                 }
             ) { innerPadding ->
                 Box(
@@ -346,12 +360,25 @@ fun ZenPlannerApp(
             if (settingsOpen) {
                 SettingsSheet(
                     uiState = uiState,
+                    updateState = updateState,
                     viewModel = viewModel,
                     initialImportExpanded = settingsOpenImport,
+                    onOpenUpdateSheet = { updateSheetOpen = true },
                     onDismiss = { settingsOpen = false },
                     onExportJson = {
                         shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
                     }
+                )
+            }
+
+            if (updateSheetOpen) {
+                UpdateDetailSheet(
+                    updateState = updateState,
+                    onStartDownload = { viewModel.downloadAndInstallUpdate(context) },
+                    onInstallDownloaded = { viewModel.installDownloadedUpdate(context) },
+                    onOpenPermissionSettings = { AppUpdateManager.openUnknownSourcesSettings(context) },
+                    onRetryCheck = { viewModel.checkForUpdates(silent = false) },
+                    onDismiss = { updateSheetOpen = false }
                 )
             }
         }

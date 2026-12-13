@@ -18,10 +18,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.model.ThemeMode
 import com.example.ui.theme.ZenTheme
+import com.example.update.UpdateState
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 
@@ -29,8 +34,10 @@ import com.example.viewmodel.PlannerViewModel
 @Composable
 fun SettingsSheet(
     uiState: PlannerUiState,
+    updateState: UpdateState,
     viewModel: PlannerViewModel,
     initialImportExpanded: Boolean = false,
+    onOpenUpdateSheet: () -> Unit,
     onDismiss: () -> Unit,
     onExportJson: () -> Unit
 ) {
@@ -43,6 +50,8 @@ fun SettingsSheet(
     var importExpanded by remember(initialImportExpanded) { mutableStateOf(initialImportExpanded) }
     var importText by remember { mutableStateOf("") }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    var repoInput by remember(state.githubRepo) { mutableStateOf(state.githubRepo) }
+    var repoFeedback by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -196,7 +205,167 @@ fun SettingsSheet(
                 }
             }
 
-            // 4. Data & Backup
+            // 4. GitHub Release Auto-Update
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Otomatik Güncelleme (GitHub)", style = MaterialTheme.typography.titleSmall, color = colors.inkPrimary)
+                    Surface(shape = CircleShape, color = colors.pastelSage) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accentWork,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = "GitHub deponuzu (örnek: kullanici/zen-planner) girin. Depoda v* etiketiyle Release yayınlandığında uygulama yeni APK'yı indirip kurar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ZenTextInput(
+                        value = repoInput,
+                        onValueChange = {
+                            repoInput = it
+                            repoFeedback = null
+                        },
+                        placeholder = "kullanici/repo veya GitHub URL",
+                        modifier = Modifier.weight(1f).testTag("github_repo_input")
+                    )
+                    Button(
+                        onClick = {
+                            val ok = viewModel.setGithubRepo(repoInput)
+                            repoFeedback = if (ok) {
+                                if (repoInput.isBlank()) "Depo adresi temizlendi." else "Kaydedildi."
+                            } else {
+                                "Geçersiz format (kullanici/repo olmalı)."
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accentWork,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.height(46.dp).testTag("save_github_repo_btn")
+                    ) {
+                        Text("Kaydet", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                if (repoFeedback != null) {
+                    Text(
+                        text = repoFeedback!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (repoFeedback!!.startsWith("Geçersiz")) colors.accentPrivate else colors.accentWork
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.surfaceSoft)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Açılışta otomatik kontrol et", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
+                        Text("Yeni GitHub Release varsa üstte bildir", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                    }
+                    Switch(
+                        checked = state.autoCheckUpdates,
+                        onCheckedChange = { viewModel.toggleAutoCheckUpdates() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = colors.cardSolid,
+                            checkedTrackColor = colors.accentWork
+                        )
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { viewModel.checkForUpdates(silent = false) },
+                        enabled = updateState !is UpdateState.Checking && updateState !is UpdateState.Downloading,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier.weight(1f).testTag("check_updates_btn")
+                    ) {
+                        if (updateState is UpdateState.Checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.accentWork
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Kontrol ediliyor...", style = MaterialTheme.typography.labelMedium)
+                        } else {
+                            Icon(Icons.Outlined.SystemUpdateAlt, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Güncellemeleri Kontrol Et", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                when (updateState) {
+                    is UpdateState.NotConfigured -> Text(
+                        text = "Önce yukarıdan GitHub depo adresinizi (kullanici/repo) kaydedin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.accentFitness
+                    )
+                    is UpdateState.UpToDate -> Text(
+                        text = "Uygulama güncel (v${updateState.currentVersion}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.accentWork
+                    )
+                    is UpdateState.Available,
+                    is UpdateState.Downloading,
+                    is UpdateState.ReadyToInstall,
+                    is UpdateState.NeedsInstallPermission -> {
+                        val tag = when (updateState) {
+                            is UpdateState.Available -> updateState.release.tagName
+                            is UpdateState.Downloading -> updateState.release.tagName
+                            is UpdateState.ReadyToInstall -> updateState.release.tagName
+                            is UpdateState.NeedsInstallPermission -> updateState.release.tagName
+                            else -> ""
+                        }
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onOpenUpdateSheet()
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("open_update_sheet_btn"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
+                        ) {
+                            Text("Yeni Sürüm Hazır ($tag) — İndir ve Kur", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    is UpdateState.Error -> Text(
+                        text = updateState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.accentPrivate
+                    )
+                    else -> {}
+                }
+            }
+
+            // 5. Data & Backup
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Veri & Yedekleme", style = MaterialTheme.typography.titleSmall, color = colors.inkPrimary)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

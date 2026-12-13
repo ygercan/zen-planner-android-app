@@ -1,0 +1,345 @@
+package com.example.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.util.Locale
+
+data class ReleaseInfo(
+    val tagName: String,
+    val versionName: String,
+    val title: String,
+    val releaseNotes: String,
+    val apkDownloadUrl: String,
+    val apkSizeBytes: Long,
+    val htmlUrl: String
+)
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object NotConfigured : UpdateState
+    data object Checking : UpdateState
+    data class UpToDate(val currentVersion: String) : UpdateState
+    data class Available(val release: ReleaseInfo) : UpdateState
+    data class Downloading(
+        val release: ReleaseInfo,
+        val progress: Float,
+        val downloadedBytes: Long,
+        val totalBytes: Long
+    ) : UpdateState
+    data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File) : UpdateState
+    data class NeedsInstallPermission(val release: ReleaseInfo, val apkFile: File) : UpdateState
+    data class Error(val message: String) : UpdateState
+}
+
+enum class InstallLaunchResult {
+    LAUNCHED,
+    NEEDS_PERMISSION,
+    FAILED
+}
+
+@Serializable
+private data class GitHubReleaseDto(
+    @SerialName("tag_name") val tagName: String = "",
+    val name: String? = null,
+    val body: String? = null,
+    @SerialName("html_url") val htmlUrl: String = "",
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
+    val assets: List<GitHubAssetDto> = emptyList()
+)
+
+@Serializable
+private data class GitHubAssetDto(
+    val name: String = "",
+    val size: Long = 0L,
+    @SerialName("browser_download_url") val browserDownloadUrl: String = ""
+)
+
+object AppUpdateManager {
+    private const val MAX_APK_BYTES = 150L * 1024L * 1024L
+    private const val MAX_REDIRECTS = 5
+    private const val UPDATE_DIR_NAME = "updates"
+    private const val UPDATE_APK_NAME = "zen-planner-update.apk"
+
+    private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+    private val ALLOWED_DOWNLOAD_HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com"
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun validateRepoSlug(raw: String): String? {
+        val cleaned = raw.trim()
+            .removePrefix("https://github.com/")
+            .removePrefix("http://github.com/")
+            .removePrefix("github.com/")
+            .removeSuffix(".git")
+            .trim('/')
+        if (cleaned.isEmpty() || cleaned.contains("..")) return null
+        return if (REPO_SLUG_REGEX.matches(cleaned)) cleaned else null
+    }
+
+    fun isAllowedGitHubUrl(rawUrl: String): Boolean {
+        return try {
+            val uri = URI(rawUrl)
+            val scheme = uri.scheme?.lowercase(Locale.US) ?: return false
+            val host = uri.host?.lowercase(Locale.US) ?: return false
+            scheme == "https" && ALLOWED_DOWNLOAD_HOSTS.contains(host)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun normalizeVersion(tagOrVersion: String): String {
+        return tagOrVersion.trim().removePrefix("v").removePrefix("V").substringBefore("-")
+    }
+
+    fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean {
+        val remoteParts = normalizeVersion(remoteTag).split(".").map { it.toIntOrNull() ?: 0 }
+        val currentParts = normalizeVersion(currentVersion).split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(remoteParts.size, currentParts.size)
+        for (i in 0 until maxLen) {
+            val r = remoteParts.getOrElse(i) { 0 }
+            val c = currentParts.getOrElse(i) { 0 }
+            if (r > c) return true
+            if (r < c) return false
+        }
+        return false
+    }
+
+    fun formatBytes(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val mb = bytes.toDouble() / (1024.0 * 1024.0)
+        return if (mb >= 1.0) {
+            String.format(Locale.US, "%.1f MB", mb)
+        } else {
+            "${(bytes / 1024L).coerceAtLeast(1L)} KB"
+        }
+    }
+
+    suspend fun checkLatestRelease(repoSlug: String, currentVersion: String): UpdateState =
+        withContext(Dispatchers.IO) {
+            val validSlug = validateRepoSlug(repoSlug) ?: return@withContext UpdateState.NotConfigured
+            val apiUrl = "https://api.github.com/repos/$validSlug/releases/latest"
+
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "ZenPlanner-Android/$currentVersion")
+                }
+
+                val code = conn.responseCode
+                when (code) {
+                    200 -> {
+                        val bodyText = conn.inputStream.bufferedReader().use { it.readText() }
+                        val dto = json.decodeFromString<GitHubReleaseDto>(bodyText)
+                        if (dto.tagName.isBlank()) {
+                            return@withContext UpdateState.Error("Geçerli sürüm etiketi bulunamadı.")
+                        }
+                        val apkAsset = dto.assets.firstOrNull {
+                            it.name.lowercase(Locale.US).endsWith(".apk") &&
+                                isAllowedGitHubUrl(it.browserDownloadUrl)
+                        }
+                        if (!isNewerVersion(dto.tagName, currentVersion)) {
+                            return@withContext UpdateState.UpToDate(currentVersion)
+                        }
+                        if (apkAsset == null) {
+                            return@withContext UpdateState.Error(
+                                "Yeni sürüm (${dto.tagName}) bulundu ancak indirilebilir APK dosyası eklenmemiş."
+                            )
+                        }
+                        val safeHtmlUrl = if (isAllowedGitHubUrl(dto.htmlUrl)) dto.htmlUrl else "https://github.com/$validSlug/releases"
+                        UpdateState.Available(
+                            ReleaseInfo(
+                                tagName = dto.tagName,
+                                versionName = normalizeVersion(dto.tagName),
+                                title = dto.name?.takeIf { it.isNotBlank() } ?: "Zen Planner ${dto.tagName}",
+                                releaseNotes = dto.body?.trim()?.takeIf { it.isNotBlank() }
+                                    ?: "Yeni sürüm iyileştirmeleri ve hata düzeltmeleri içerir.",
+                                apkDownloadUrl = apkAsset.browserDownloadUrl,
+                                apkSizeBytes = apkAsset.size,
+                                htmlUrl = safeHtmlUrl
+                            )
+                        )
+                    }
+                    404 -> UpdateState.Error("GitHub deposu veya yayınlanmış Release bulunamadı ($validSlug).")
+                    403 -> UpdateState.Error("GitHub API istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.")
+                    else -> UpdateState.Error("Güncelleme sunucusu yanıt vermedi (HTTP $code).")
+                }
+            } catch (_: Exception) {
+                UpdateState.Error("İnternet bağlantısı kontrol edilemedi. Lütfen bağlantınızı kontrol edin.")
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
+    suspend fun downloadApk(
+        context: Context,
+        release: ReleaseInfo,
+        onProgress: (progress: Float, downloaded: Long, total: Long) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        if (!isAllowedGitHubUrl(release.apkDownloadUrl)) {
+            return@withContext Result.failure(IllegalArgumentException("Geçersiz indirme adresi."))
+        }
+
+        val updatesDir = File(context.cacheDir, UPDATE_DIR_NAME).apply { mkdirs() }
+        val targetFile = File(updatesDir, UPDATE_APK_NAME)
+        val tempFile = File(updatesDir, "$UPDATE_APK_NAME.part")
+        if (tempFile.exists()) tempFile.delete()
+
+        var currentUrl = release.apkDownloadUrl
+        var redirects = 0
+        var conn: HttpURLConnection? = null
+
+        return@withContext try {
+            while (true) {
+                if (!isAllowedGitHubUrl(currentUrl)) {
+                    return@withContext Result.failure(SecurityException("Güvenli olmayan yönlendirme engellendi."))
+                }
+                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "ZenPlanner-Android")
+                }
+
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location")
+                        ?: return@withContext Result.failure(IllegalStateException("Yönlendirme adresi eksik."))
+                    conn.disconnect()
+                    conn = null
+                    redirects++
+                    if (redirects > MAX_REDIRECTS) {
+                        return@withContext Result.failure(IllegalStateException("Çok fazla yönlendirme."))
+                    }
+                    currentUrl = URI(currentUrl).resolve(location).toString()
+                    continue
+                }
+
+                if (code != 200) {
+                    return@withContext Result.failure(IllegalStateException("APK indirilemedi (HTTP $code)."))
+                }
+
+                val contentLength = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
+                if (contentLength > MAX_APK_BYTES) {
+                    return@withContext Result.failure(IllegalStateException("APK dosya boyutu güvenlik sınırını aşıyor."))
+                }
+
+                var downloaded = 0L
+                conn.inputStream.use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var read = input.read(buffer)
+                        var firstChunkChecked = false
+                        while (read != -1) {
+                            if (!firstChunkChecked) {
+                                if (read < 4 ||
+                                    buffer[0] != 0x50.toByte() ||
+                                    buffer[1] != 0x4B.toByte() ||
+                                    buffer[2] != 0x03.toByte() ||
+                                    buffer[3] != 0x04.toByte()
+                                ) {
+                                    return@withContext Result.failure(
+                                        IllegalStateException("İndirilen dosya geçerli bir Android APK paketi değil.")
+                                    )
+                                }
+                                firstChunkChecked = true
+                            }
+                            downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                return@withContext Result.failure(
+                                    IllegalStateException("APK boyutu güvenlik sınırını aştı.")
+                                )
+                            }
+                            output.write(buffer, 0, read)
+                            val pct = if (contentLength > 0L) {
+                                (downloaded.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+                            onProgress(pct, downloaded, contentLength)
+                            read = input.read(buffer)
+                        }
+                    }
+                }
+
+                if (targetFile.exists()) targetFile.delete()
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.copyTo(targetFile, overwrite = true)
+                    tempFile.delete()
+                }
+                return@withContext Result.success(targetFile)
+            }
+            @Suppress("UNREACHABLE_CODE")
+            Result.failure(IllegalStateException("İndirme tamamlanamadı."))
+        } catch (e: Exception) {
+            if (tempFile.exists()) tempFile.delete()
+            Result.failure(e)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+    }
+
+    fun openUnknownSourcesSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+
+    fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult {
+        if (!apkFile.exists()) return InstallLaunchResult.FAILED
+        if (!canRequestPackageInstalls(context)) {
+            return InstallLaunchResult.NEEDS_PERMISSION
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+            InstallLaunchResult.LAUNCHED
+        } catch (_: Exception) {
+            InstallLaunchResult.FAILED
+        }
+    }
+}

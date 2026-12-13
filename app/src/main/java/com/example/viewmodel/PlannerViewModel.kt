@@ -1,11 +1,16 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.PlannerRepository
 import com.example.data.SeedData
 import com.example.model.*
+import com.example.update.AppUpdateManager
+import com.example.update.InstallLaunchResult
+import com.example.update.UpdateState
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +38,20 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(buildUiState(repository.loadState(), TabId.TODAY, DateUtils.getTodayIso()))
     val uiState: StateFlow<PlannerUiState> = _uiState.asStateFlow()
 
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    private val _updateBannerDismissed = MutableStateFlow(false)
+    val updateBannerDismissed: StateFlow<Boolean> = _updateBannerDismissed.asStateFlow()
+
     private var lastUndoSnapshot: PlannerState? = null
+
+    init {
+        val initialPlanner = _uiState.value.planner
+        if (initialPlanner.autoCheckUpdates && initialPlanner.githubRepo.isNotBlank()) {
+            checkForUpdates(silent = true)
+        }
+    }
 
     private fun uid(prefix: String): String = "$prefix-${UUID.randomUUID().toString().take(8)}"
 
@@ -624,8 +642,118 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 modules = prev.modules,
                 waterGoal = prev.waterGoal,
                 weeklyWorkoutGoal = prev.weeklyWorkoutGoal,
-                showFinanceCardOnToday = prev.showFinanceCardOnToday
+                showFinanceCardOnToday = prev.showFinanceCardOnToday,
+                githubRepo = prev.githubRepo,
+                autoCheckUpdates = prev.autoCheckUpdates
             )
+        }
+    }
+
+    // GitHub Releases Auto-Update
+    fun setGithubRepo(raw: String): Boolean {
+        if (raw.isBlank()) {
+            mutate { s -> s.copy(githubRepo = "") }
+            _updateState.value = UpdateState.Idle
+            return true
+        }
+        val valid = AppUpdateManager.validateRepoSlug(raw) ?: return false
+        mutate { s -> s.copy(githubRepo = valid) }
+        _updateState.value = UpdateState.Idle
+        _updateBannerDismissed.value = false
+        return true
+    }
+
+    fun toggleAutoCheckUpdates() {
+        mutate { s -> s.copy(autoCheckUpdates = !s.autoCheckUpdates) }
+    }
+
+    fun dismissUpdateBanner() {
+        _updateBannerDismissed.value = true
+    }
+
+    fun checkForUpdates(silent: Boolean = false) {
+        val repo = _uiState.value.planner.githubRepo.trim()
+        if (repo.isEmpty()) {
+            if (!silent) _updateState.value = UpdateState.NotConfigured
+            return
+        }
+        if (_updateState.value is UpdateState.Checking || _updateState.value is UpdateState.Downloading) return
+
+        viewModelScope.launch {
+            if (!silent) {
+                _updateState.value = UpdateState.Checking
+            }
+            val result = AppUpdateManager.checkLatestRelease(repo, BuildConfig.VERSION_NAME)
+            if (silent) {
+                if (result is UpdateState.Available) {
+                    _updateBannerDismissed.value = false
+                    _updateState.value = result
+                }
+            } else {
+                if (result is UpdateState.Available) {
+                    _updateBannerDismissed.value = false
+                }
+                _updateState.value = result
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(context: Context) {
+        val release = when (val curr = _updateState.value) {
+            is UpdateState.Available -> curr.release
+            is UpdateState.ReadyToInstall -> curr.release
+            is UpdateState.NeedsInstallPermission -> curr.release
+            else -> return
+        }
+        viewModelScope.launch {
+            _updateState.value = UpdateState.Downloading(release, 0f, 0L, release.apkSizeBytes)
+            val result = AppUpdateManager.downloadApk(
+                context = context.applicationContext,
+                release = release
+            ) { pct, downloaded, total ->
+                _updateState.value = UpdateState.Downloading(release, pct, downloaded, total)
+            }
+            result.fold(
+                onSuccess = { file ->
+                    when (AppUpdateManager.launchApkInstaller(context, file)) {
+                        InstallLaunchResult.LAUNCHED -> {
+                            _updateState.value = UpdateState.ReadyToInstall(release, file)
+                        }
+                        InstallLaunchResult.NEEDS_PERMISSION -> {
+                            _updateState.value = UpdateState.NeedsInstallPermission(release, file)
+                            AppUpdateManager.openUnknownSourcesSettings(context)
+                        }
+                        InstallLaunchResult.FAILED -> {
+                            _updateState.value = UpdateState.Error("Yükleyici başlatılamadı. Tekrar deneyin.")
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    _updateState.value = UpdateState.Error(
+                        err.message ?: "Güncelleme paketi indirilemedi."
+                    )
+                }
+            )
+        }
+    }
+
+    fun installDownloadedUpdate(context: Context) {
+        val (release, file) = when (val curr = _updateState.value) {
+            is UpdateState.ReadyToInstall -> curr.release to curr.apkFile
+            is UpdateState.NeedsInstallPermission -> curr.release to curr.apkFile
+            else -> return
+        }
+        when (AppUpdateManager.launchApkInstaller(context, file)) {
+            InstallLaunchResult.LAUNCHED -> {
+                _updateState.value = UpdateState.ReadyToInstall(release, file)
+            }
+            InstallLaunchResult.NEEDS_PERMISSION -> {
+                _updateState.value = UpdateState.NeedsInstallPermission(release, file)
+                AppUpdateManager.openUnknownSourcesSettings(context)
+            }
+            InstallLaunchResult.FAILED -> {
+                _updateState.value = UpdateState.Error("APK dosyası bulunamadı, lütfen tekrar indirin.")
+            }
         }
     }
 }

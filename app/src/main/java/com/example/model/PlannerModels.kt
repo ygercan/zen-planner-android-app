@@ -256,7 +256,9 @@ data class PlannerState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dayLogs: Map<String, DayLog> = emptyMap(),
     val modules: List<ModuleConfig> = emptyList(),
-    val showFinanceCardOnToday: Boolean = false
+    val showFinanceCardOnToday: Boolean = false,
+    val githubRepo: String = "",
+    val autoCheckUpdates: Boolean = true
 )
 
 data class PlannerMetrics(
