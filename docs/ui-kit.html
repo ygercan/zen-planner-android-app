@@ -1,0 +1,2361 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zen Planner — Component Pool &amp; UI Kit (v0.6.0)</title>
+  <style>
+    :root {
+      --bg-canvas: #F4F2ED;
+      --bg-card: #FFFFFF;
+      --bg-inner: #F7F5F0;
+      --bg-soft: #FAF9F6;
+      --bg-subtle: #ECE9E2;
+      --bg-subtle-hover: #E1DDD3;
+      --ink-primary: #1C1B19;
+      --ink-secondary: #66635C;
+      --ink-muted: #7A7770;
+      --ink-faint: #9A968E;
+      --border-soft: rgba(28, 27, 25, 0.06);
+      --border-med: rgba(28, 27, 25, 0.14);
+      --border-input: rgba(28, 27, 25, 0.2);
+      --shadow-card: 0 2px 12px rgba(28, 27, 25, 0.03);
+      --shadow-pop: 0 12px 32px rgba(28, 27, 25, 0.12);
+      --pill-dark-bg: #1C1B19;
+      --pill-dark-ink: #FFFFFF;
+      --accent-work: #5B8A68;
+      --accent-private: #D97E6A;
+      --accent-selfcare: #9A8AC4;
+      --accent-fitness: #D49B4B;
+      --accent-water: #5E97B8;
+      --accent-green-soft: #EEF5F0;
+      --nav-glass: rgba(244, 242, 237, 0.9);
+      --card-glass: rgba(255, 255, 255, 0.85);
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #151412;
+      --bg-card: #1F1D1A;
+      --bg-inner: #26231F;
+      --bg-soft: #26231F;
+      --bg-subtle: #2E2B26;
+      --bg-subtle-hover: #38342E;
+      --ink-primary: #F3F1EC;
+      --ink-secondary: #C5C0B7;
+      --ink-muted: #A39E95;
+      --ink-faint: #7E7970;
+      --border-soft: rgba(255, 255, 255, 0.07);
+      --border-med: rgba(255, 255, 255, 0.14);
+      --border-input: rgba(255, 255, 255, 0.2);
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+      --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.48);
+      --pill-dark-bg: #38342E;
+      --pill-dark-ink: #F3F1EC;
+      --accent-green-soft: rgba(91, 138, 104, 0.18);
+      --nav-glass: rgba(21, 20, 18, 0.9);
+      --card-glass: rgba(31, 29, 26, 0.92);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.45;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; padding: 0; }
+
+    /* Developer Sticky Toolbar */
+    .dev-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--nav-glass);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .dev-bar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dev-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dev-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dev-badge {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: var(--pill-dark-bg);
+      color: var(--pill-dark-ink);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .dev-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .dev-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .dev-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .dev-search {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 9999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      width: 230px;
+      outline: none;
+    }
+    .dev-search:focus { border-color: var(--border-med); }
+    .slider-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 9999px;
+      padding: 5px 12px;
+      font-size: 12px;
+    }
+    .slider-pill input[type="range"] { width: 96px; accent-color: var(--accent-work); }
+    .jump-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .jump-link {
+      text-decoration: none;
+      color: var(--ink-muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 9999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .jump-link:hover { color: var(--ink-primary); background: var(--bg-subtle); }
+
+    /* Page Container */
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+    .pool-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-margin-top: 110px;
+    }
+    .pool-section.is-hidden { display: none; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 8px;
+    }
+    .section-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+    .section-head p { margin: 0; font-size: 12px; color: var(--ink-muted); }
+
+    .pool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .pool-grid.wide {
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+    }
+    .pool-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 24px;
+      box-shadow: var(--shadow-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pool-item.span-full { grid-column: 1 / -1; }
+    .pool-item.is-hidden { display: none; }
+    .item-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .item-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .item-note {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .id-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .id-badge:hover { background: var(--bg-subtle-hover); }
+
+    /* Zen Card Base */
+    .zen-card {
+      background: var(--bg-card);
+      border-radius: 24px;
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Shared Zen UI Primitives */
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 9999px; font-size: 12px; font-weight: 500;
+      padding: 7px 14px; transition: all 0.15s ease;
+    }
+    .btn-dark { background: var(--pill-dark-bg); color: var(--pill-dark-ink); font-weight: 600; }
+    .btn-dark:hover { opacity: 0.9; }
+    .btn-white {
+      background: var(--bg-card); color: var(--ink-primary);
+      border: 1px solid var(--border-soft);
+    }
+    .btn-white:hover { background: var(--bg-subtle); }
+    .btn-soft { background: var(--bg-subtle); color: var(--ink-primary); }
+    .btn-soft:hover { background: var(--bg-subtle-hover); }
+    .btn-ghost { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+    .btn-ghost:hover { color: var(--ink-primary); }
+    .btn-danger { background: rgba(217, 126, 106, 0.16); color: #D97E6A; font-weight: 600; }
+    .btn-danger:hover { background: rgba(217, 126, 106, 0.25); }
+    .btn-pill:disabled, .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .circle-arrow {
+      width: 32px; height: 32px; border-radius: 9999px;
+      background: var(--bg-card); color: var(--ink-secondary);
+      border: 1px solid var(--border-soft);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .circle-arrow:hover { background: var(--bg-subtle); color: var(--ink-primary); }
+    .compact-group {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--bg-subtle); border-radius: 10px; padding: 3px;
+    }
+    .compact-btn {
+      padding: 3px 7px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      color: var(--ink-muted); display: inline-flex; align-items: center; justify-content: center;
+    }
+    .compact-btn:hover { color: var(--ink-primary); }
+    .compact-btn.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--ink-muted); background: var(--bg-inner);
+    }
+    .icon-btn:hover { color: var(--ink-primary); background: var(--bg-subtle); }
+
+    /* Swatches */
+    .swatch-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .swatch {
+      display: flex; align-items: center; gap: 10px; padding: 8px;
+      border-radius: 14px; background: var(--bg-inner); border: 1px solid var(--border-soft);
+    }
+    .swatch-dot {
+      width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid var(--border-med);
+    }
+    .swatch-label { font-size: 12px; font-weight: 600; }
+    .swatch-hex { font-size: 11px; color: var(--ink-muted); font-family: ui-monospace, monospace; }
+
+    /* Checkboxes & Switch */
+    .chk-row {
+      display: flex; align-items: center; gap: 10px; text-align: left;
+      padding: 4px 0; font-size: 13px; width: 100%;
+    }
+    .chk-box {
+      width: 16px; height: 16px; border-radius: 6px; flex-shrink: 0;
+      border: 1px solid var(--border-input); background: var(--bg-card);
+      display: inline-flex; align-items: center; justify-content: center; color: #fff;
+      transition: all 0.15s ease;
+    }
+    .chk-circle {
+      width: 20px; height: 20px; border-radius: 9999px; flex-shrink: 0;
+      border: 1px solid var(--border-input); background: var(--bg-card);
+      display: inline-flex; align-items: center; justify-content: center; color: #fff;
+      transition: all 0.15s ease;
+    }
+    .is-done-text { color: var(--ink-faint); text-decoration: line-through; }
+
+    .switch-pill {
+      width: 38px; height: 22px; border-radius: 9999px; padding: 2px;
+      background: var(--bg-subtle); display: inline-flex; align-items: center;
+      transition: background 0.2s ease;
+    }
+    .switch-pill.on { background: var(--accent-work); }
+    .switch-thumb {
+      width: 18px; height: 18px; border-radius: 9999px; background: #fff;
+      transition: transform 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .switch-pill.on .switch-thumb { transform: translateX(16px); }
+
+    /* Segmented controls */
+    .seg-bar {
+      display: inline-flex; background: var(--bg-canvas); border-radius: 14px; padding: 4px; gap: 3px;
+    }
+    .seg-btn {
+      padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;
+      color: var(--ink-secondary); transition: all 0.15s ease;
+    }
+    .seg-btn.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); font-weight: 600; }
+
+    /* Inputs */
+    .zen-input {
+      width: 100%; background: var(--bg-canvas); border: 1px solid transparent;
+      border-radius: 12px; padding: 8px 12px; font-size: 12px; outline: none;
+    }
+    .zen-input:focus { border-color: var(--border-med); }
+    .editor-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 6px; border-radius: 14px; background: var(--bg-inner);
+      border: 1px solid var(--border-soft);
+    }
+    .editor-btn {
+      padding: 4px 8px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .editor-btn:hover { background: var(--bg-subtle); color: var(--ink-primary); }
+    .editor-btn.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); }
+
+    /* Progress Bars */
+    .bar-track {
+      width: 100%; height: 6px; border-radius: 9999px; background: var(--bg-subtle); overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 9999px; transition: width 0.25s ease, background-color 0.25s ease; }
+
+    /* Badges */
+    .zen-badge {
+      display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 600;
+    }
+
+    /* Week strip */
+    .week-grid {
+      display: grid; grid-template-columns: repeat(7, minmax(60px, 1fr)); gap: 8px;
+      overflow-x: auto; padding-bottom: 2px;
+    }
+    .day-pill {
+      position: relative; display: flex; flex-direction: column; align-items: center;
+      justify-content: space-between; gap: 6px; padding: 10px 6px;
+      border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-soft);
+      transition: all 0.15s ease;
+    }
+    .day-pill.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); border-color: transparent; }
+
+    /* Bento 12-Column Live Grid Lab */
+    .bento-lab-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 16px; border-radius: 20px;
+      background: var(--bg-card); border: 1px solid var(--border-soft);
+    }
+    .bento-grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .bento-slot {
+      grid-column: span 12;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+    }
+    @media (min-width: 980px) {
+      .bento-slot[data-span="4"] { grid-column: span 4; }
+      .bento-slot[data-span="6"] { grid-column: span 6; }
+      .bento-slot[data-span="8"] { grid-column: span 8; }
+      .bento-slot[data-span="12"] { grid-column: span 12; }
+    }
+    .bento-slot.edit-frame {
+      border-radius: 26px;
+      border: 1px dashed var(--border-med);
+      padding: 8px;
+      background: rgba(128, 124, 116, 0.04);
+    }
+    .bento-chrome {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; margin-bottom: 8px; padding: 6px 10px; border-radius: 16px;
+      background: var(--bg-canvas); border: 1px solid var(--border-soft);
+      font-size: 11px;
+    }
+    .bento-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .bento-card.d-compact { padding: 16px; }
+    .bento-card.d-normal { padding: 20px; }
+    .bento-card.d-tall { padding: 24px; }
+
+    .two-col-wide { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) {
+      .bento-slot[data-span="8"] .two-col-wide,
+      .bento-slot[data-span="12"] .two-col-wide {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 18px;
+      }
+      .bento-slot[data-span="8"] .hero-split,
+      .bento-slot[data-span="12"] .hero-split {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 20px;
+      }
+    }
+
+    /* Module Widgets */
+    .cal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cal-cell {
+      min-height: 78px; border-radius: 16px; padding: 8px;
+      background: var(--bg-inner); border: 1px solid var(--border-soft);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .cal-event {
+      padding: 3px 7px; border-radius: 8px; font-size: 11px; font-weight: 500;
+      color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kpi-box {
+      padding: 12px; border-radius: 16px; background: var(--bg-inner);
+      border: 1px solid var(--border-soft);
+    }
+
+    /* Modal Backdrop */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(20, 19, 17, 0.45); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 460px; padding: 24px;
+      background: var(--bg-card); border-radius: 26px;
+      border: 1px solid var(--border-soft); box-shadow: var(--shadow-pop);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 80;
+      background: var(--pill-dark-bg); color: var(--pill-dark-ink);
+      padding: 9px 15px; border-radius: 9999px; font-size: 12px; font-weight: 600;
+      box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--ink-muted); }
+    .small { font-size: 11px; }
+    .empty-state {
+      display: none; text-align: center; padding: 40px 20px;
+      border-radius: 24px; background: var(--bg-card); border: 1px solid var(--border-soft);
+      color: var(--ink-muted); font-size: 13px;
+    }
+    .empty-state.show { display: block; }
+
+    /* Section 9: Modular Widget Catalog & Data Contracts */
+    .wgt-contract {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg-inner);
+      border: 1px dashed var(--border-med);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .wgt-contract code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+    }
+    .new-db-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      background: rgba(212, 155, 75, 0.2);
+      color: #D49B4B;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .mini-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+    .mini-cal-day {
+      position: relative;
+      padding: 5px 2px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      background: var(--bg-inner);
+      transition: all 0.15s ease;
+    }
+    .mini-cal-day:hover { background: var(--bg-subtle); }
+    .mini-cal-day.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); font-weight: 700; }
+    .mini-cal-dot {
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Developer Toolbar -->
+  <header class="dev-bar">
+    <div class="dev-bar-inner">
+      <div class="dev-top-row">
+        <div class="dev-brand">
+          <span class="dev-badge">DEV POOL v0.6.0</span>
+          <div>
+            <h1 class="dev-title font-display">Zen Planner — Bileşen Havuzu &amp; UI Kit</h1>
+            <div class="dev-sub">Her bileşendeki <code>#ID</code> rozetine tıklayarak kimliğini kopyalayabilir ve geri bildirim verebilirsiniz.</div>
+          </div>
+        </div>
+
+        <div class="dev-controls">
+          <input id="poolSearch" class="dev-search" type="search" placeholder="Bileşen ara (#BTN, kart, su, buton)..." />
+          <label class="slider-pill" title="İlerleme çubukları, halkalar ve Zen Taşları değerini canlı değiştirir">
+            <span class="small muted">Oran:</span>
+            <input id="globalPct" type="range" min="0" max="100" value="62" />
+            <strong id="globalPctText" class="tabular">%62</strong>
+          </label>
+          <button id="themeToggle" type="button" class="btn-pill btn-white">
+            <span id="themeIcon">🌙</span>
+            <span id="themeLabel">Koyu Tema</span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="jump-row" aria-label="Bölüm atlama">
+        <a class="jump-link" href="#sec-tokens">1. Tokenlar</a>
+        <a class="jump-link" href="#sec-buttons">2. Buton &amp; Oklar</a>
+        <a class="jump-link" href="#sec-controls">3. Seçim &amp; Switch</a>
+        <a class="jump-link" href="#sec-inputs">4. Form &amp; Editör</a>
+        <a class="jump-link" href="#sec-indicators">5. Göstergeler &amp; Taşlar</a>
+        <a class="jump-link" href="#sec-nav">6. Navigasyon</a>
+        <a class="jump-link" href="#sec-bento">7. Bento Kart Havuzu (Canlı Boyut)</a>
+        <a class="jump-link" href="#sec-modules">8. Modül Parçaları &amp; Modal</a>
+        <a class="jump-link" href="#sec-widgets">9. Widget Kataloğu (10 Yeni)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="emptyState" class="empty-state">Aramanızla eşleşen bileşen bulunamadı.</div>
+
+    <!-- 1. RENK, YÜZEY & TİPOGRAFİ -->
+    <section id="sec-tokens" class="pool-section">
+      <div class="section-head">
+        <h2>1. Renkler, Yüzeyler &amp; Tipografi</h2>
+        <p>Warm Stone (Açık) ve Warm Charcoal (Koyu) tema değişkenleri</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#TOK-SURFACE" data-label="yüzey renkleri tuval kart bg-canvas bg-card">
+          <div class="item-meta">
+            <span class="item-title">Yüzey Tokenları</span>
+            <button type="button" class="id-badge" data-id="#TOK-SURFACE">#TOK-SURFACE</button>
+          </div>
+          <div class="swatch-grid">
+            <div class="swatch"><div class="swatch-dot" style="background:var(--bg-canvas)"></div><div><div class="swatch-label">Tuval</div><div class="swatch-hex">--bg-canvas</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:var(--bg-card)"></div><div><div class="swatch-label">Kart</div><div class="swatch-hex">--bg-card</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:var(--bg-inner)"></div><div><div class="swatch-label">İç Alan</div><div class="swatch-hex">#F7F5F0</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:var(--bg-subtle)"></div><div><div class="swatch-label">Yumuşak</div><div class="swatch-hex">#ECE9E2</div></div></div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#TOK-ACCENT" data-label="kategori vurgu renkleri iş özel bakım spor su">
+          <div class="item-meta">
+            <span class="item-title">Semantik Vurgu Renkleri</span>
+            <button type="button" class="id-badge" data-id="#TOK-ACCENT">#TOK-ACCENT</button>
+          </div>
+          <div class="swatch-grid">
+            <div class="swatch"><div class="swatch-dot" style="background:#5B8A68"></div><div><div class="swatch-label">İş / Başarı</div><div class="swatch-hex">#5B8A68</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:#D97E6A"></div><div><div class="swatch-label">Özel / Uyarı</div><div class="swatch-hex">#D97E6A</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:#9A8AC4"></div><div><div class="swatch-label">Bakım</div><div class="swatch-hex">#9A8AC4</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:#D49B4B"></div><div><div class="swatch-label">Spor</div><div class="swatch-hex">#D49B4B</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:#5E97B8"></div><div><div class="swatch-label">Su / Bilgi</div><div class="swatch-hex">#5E97B8</div></div></div>
+            <div class="swatch"><div class="swatch-dot" style="background:var(--ink-primary)"></div><div><div class="swatch-label">Ana Mürekkep</div><div class="swatch-hex">--ink-primary</div></div></div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#TOK-TYPE" data-label="tipografi font başlık boyut h1 h2 gövde">
+          <div class="item-meta">
+            <span class="item-title">Tipografi Ölçeği</span>
+            <button type="button" class="id-badge" data-id="#TOK-TYPE">#TOK-TYPE</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div class="font-display" style="font-size:28px;font-weight:700;letter-spacing:-0.02em">Display H1 · Salı</div>
+            <div class="font-display" style="font-size:18px;font-weight:600">Bölüm Başlığı (18px)</div>
+            <div class="font-display" style="font-size:16px;font-weight:600">Kart Başlığı (16px)</div>
+            <div style="font-size:13px">Gövde ve görev satırı metni (13px · line-height 1.35)</div>
+            <div class="small muted">Meta bilgi, tarih ve etiket (11px) · <span class="tabular" style="font-weight:600;color:var(--ink-primary)">14:30 · ₺45.000</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. BUTONLAR & OKLAR -->
+    <section id="sec-buttons" class="pool-section">
+      <div class="section-head">
+        <h2>2. Butonlar, Oklar &amp; İkon Aksiyonları</h2>
+        <p>Ana aksiyon hapları, gezinme okları, kart sırası düğmeleri ve satır içi ikonlar</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#BTN-01" data-label="ana koyu buton kaydet bitti ekle primary">
+          <div class="item-meta">
+            <span class="item-title">Ana Koyu Hap (Primary Pill)</span>
+            <button type="button" class="id-badge" data-id="#BTN-01">#BTN-01</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-pill btn-dark">Kaydet</button>
+            <button type="button" class="btn-pill btn-dark">Bitti</button>
+            <button type="button" class="btn-pill btn-dark">+ Ekle</button>
+            <button type="button" class="btn-pill btn-dark" disabled>Pasif</button>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#BTN-02" data-label="ikincil beyaz halka buton düzeni özelleştir bütçe rapor">
+          <div class="item-meta">
+            <span class="item-title">İkincil Beyaz / Halka Hap</span>
+            <button type="button" class="id-badge" data-id="#BTN-02">#BTN-02</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-pill btn-white">⊞ Düzeni Özelleştir</button>
+            <button type="button" class="btn-pill btn-white">✎ Bütçe Düzenle</button>
+            <button type="button" class="btn-pill btn-white">▤ Rapor Al</button>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#BTN-03" data-label="yumuşak taş buton bugün bu aya dön rutin aç">
+          <div class="item-meta">
+            <span class="item-title">Yumuşak Taş &amp; Link Butonları</span>
+            <button type="button" class="id-badge" data-id="#BTN-03">#BTN-03</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-pill btn-soft">Bugün</button>
+            <button type="button" class="btn-pill btn-soft">Bu aya dön</button>
+            <button type="button" class="btn-ghost">Takvim →</button>
+            <button type="button" class="btn-ghost">Finans →</button>
+            <button type="button" class="btn-pill btn-danger">Demo Sıfırla</button>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#BTN-04" data-label="gezinme okları dairesel sıra yukarı aşağı sağ sol">
+          <div class="item-meta">
+            <span class="item-title">Gezinme &amp; Sıra Okları</span>
+            <button type="button" class="id-badge" data-id="#BTN-04">#BTN-04</button>
+          </div>
+          <div class="row">
+            <button type="button" class="circle-arrow" title="Önceki">&lsaquo;</button>
+            <button type="button" class="circle-arrow" title="Sonraki">&rsaquo;</button>
+            <div class="compact-group">
+              <button type="button" class="compact-btn" title="Önceki konum">&lsaquo;</button>
+              <button type="button" class="compact-btn" title="Sonraki konum">&rsaquo;</button>
+            </div>
+            <div class="compact-group">
+              <button type="button" class="compact-btn" title="Yukarı taşı">&uarr;</button>
+              <button type="button" class="compact-btn" title="Aşağı taşı">&darr;</button>
+            </div>
+            <div class="compact-group">
+              <button type="button" class="compact-btn" disabled>&lsaquo;</button>
+              <button type="button" class="compact-btn">&rsaquo;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#BTN-05" data-label="ikon butonları düzenle sil kapat gizle sürükle ayarlar">
+          <div class="item-meta">
+            <span class="item-title">İkon Aksiyon Düğmeleri</span>
+            <button type="button" class="id-badge" data-id="#BTN-05">#BTN-05</button>
+          </div>
+          <div class="row">
+            <button type="button" class="icon-btn" title="Düzenle (Pencil)">✎</button>
+            <button type="button" class="icon-btn" title="Sil (Trash)" style="color:#D97E6A">🗑</button>
+            <button type="button" class="icon-btn" title="İptal (X)">✕</button>
+            <button type="button" class="icon-btn" title="Gizle (EyeOff)">🚫</button>
+            <button type="button" class="icon-btn" title="Sürükle (Grip)" style="cursor:grab">⋮⋮</button>
+            <button type="button" class="icon-btn" title="Ayarlar">⚙</button>
+            <button type="button" class="icon-btn" title="Artır">+</button>
+            <button type="button" class="icon-btn" title="Azalt">−</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SEÇİM KUTULARI, SWITCH & SEGMENTED CONTROLS -->
+    <section id="sec-controls" class="pool-section">
+      <div class="section-head">
+        <h2>3. Seçim Kutuları, Switch &amp; Segmented Kontroller</h2>
+        <p>Tıklayarak tüm durum geçişlerini canlı test edebilirsiniz</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#CTRL-01" data-label="onay kutuları checkbox görev program takipçi">
+          <div class="item-meta">
+            <span class="item-title">Görev &amp; Program Onay Kutuları</span>
+            <button type="button" class="id-badge" data-id="#CTRL-01">#CTRL-01</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <button type="button" class="chk-row interactive-chk" data-color="#5B8A68" data-checked="true">
+              <span class="chk-box">✓</span><span>İş görevi tamamlandı (#5B8A68)</span>
+            </button>
+            <button type="button" class="chk-row interactive-chk" data-color="#D97E6A" data-checked="false">
+              <span class="chk-box"></span><span>Özel görev bekliyor (#D97E6A)</span>
+            </button>
+            <button type="button" class="chk-row interactive-chk" data-color="#9A8AC4" data-checked="true">
+              <span class="chk-box">✓</span><span>Cilt bakımı adımı (#9A8AC4)</span>
+            </button>
+            <button type="button" class="chk-row interactive-chk" data-color="#5B8A68" data-circle="true" data-checked="true">
+              <span class="chk-circle">✓</span><span>09:00 · Saatlik blok dairesel seçim</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#CTRL-02" data-label="toggle switch anahtar ayar modül aç kapa">
+          <div class="item-meta">
+            <span class="item-title">Modül Aç/Kapa Anahtarı (Switch)</span>
+            <button type="button" class="id-badge" data-id="#CTRL-02">#CTRL-02</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="row" style="justify-content:space-between">
+              <span style="font-size:13px">Finans Modülü</span>
+              <button type="button" class="switch-pill on interactive-switch" aria-label="Finans"><span class="switch-thumb"></span></button>
+            </div>
+            <div class="row" style="justify-content:space-between">
+              <span style="font-size:13px">Spor Modülü</span>
+              <button type="button" class="switch-pill interactive-switch" aria-label="Spor"><span class="switch-thumb"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#CTRL-03" data-label="segmented control gider gelir ay hafta enerji tema">
+          <div class="item-meta">
+            <span class="item-title">Segmented Kontroller (Canlı)</span>
+            <button type="button" class="id-badge" data-id="#CTRL-03">#CTRL-03</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+            <div class="seg-bar interactive-seg">
+              <button type="button" class="seg-btn active">Gider</button>
+              <button type="button" class="seg-btn">Gelir</button>
+            </div>
+            <div class="seg-bar interactive-seg">
+              <button type="button" class="seg-btn active">Ay</button>
+              <button type="button" class="seg-btn">Hafta</button>
+            </div>
+            <div class="seg-bar interactive-seg" style="width:100%">
+              <button type="button" class="seg-btn" style="flex:1">Düşük</button>
+              <button type="button" class="seg-btn active" style="flex:1">Orta</button>
+              <button type="button" class="seg-btn" style="flex:1">Yüksek</button>
+            </div>
+            <div class="seg-bar interactive-seg" style="width:100%">
+              <button type="button" class="seg-btn active" style="flex:1">Sistem</button>
+              <button type="button" class="seg-btn" style="flex:1">Açık</button>
+              <button type="button" class="seg-btn" style="flex:1">Koyu</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#CTRL-04" data-label="kategori çipleri gizli kart geri ekle market yemek">
+          <div class="item-meta">
+            <span class="item-title">Kategori Seçim &amp; Geri Ekleme Çipleri</span>
+            <button type="button" class="id-badge" data-id="#CTRL-04">#CTRL-04</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="row interactive-seg">
+              <button type="button" class="btn-pill btn-soft seg-btn active">Market</button>
+              <button type="button" class="btn-pill btn-soft seg-btn">Yeme-İçme</button>
+              <button type="button" class="btn-pill btn-soft seg-btn">Ulaşım</button>
+              <button type="button" class="btn-pill btn-soft seg-btn">Kişisel</button>
+              <button type="button" class="btn-pill btn-soft seg-btn">Faturalar</button>
+            </div>
+            <div class="row">
+              <span class="small muted">Gizli kartlar:</span>
+              <button type="button" class="btn-pill btn-soft" style="padding:4px 10px;font-size:11px">+ Finans Özeti</button>
+              <button type="button" class="btn-pill btn-soft" style="padding:4px 10px;font-size:11px">+ Yaklaşanlar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FORMLAR & EDİTÖR -->
+    <section id="sec-inputs" class="pool-section">
+      <div class="section-head">
+        <h2>4. Formlar, Girdi Alanları &amp; TipTap Editör Araç Çubuğu</h2>
+        <p>Hızlı ekleme satırları, satır içi düzenleme ve not biçimlendirme çubuğu</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#INP-01" data-label="hızlı görev ekle input zaman bloğu saat">
+          <div class="item-meta">
+            <span class="item-title">Hızlı Ekle &amp; Zaman Bloğu Girdileri</span>
+            <button type="button" class="id-badge" data-id="#INP-01">#INP-01</button>
+          </div>
+          <input type="text" class="zen-input" placeholder="+ İş görevi ekle..." />
+          <div style="display:flex;gap:8px">
+            <input type="time" class="zen-input" value="16:00" style="width:110px" />
+            <input type="text" class="zen-input" placeholder="Zaman bloğu ekle..." />
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#INP-02" data-label="satır içi düzenleme inline edit kaydet iptal">
+          <div class="item-meta">
+            <span class="item-title">Satır İçi Düzenleme (Inline Edit)</span>
+            <button type="button" class="id-badge" data-id="#INP-02">#INP-02</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:var(--bg-inner)">
+            <input type="text" class="zen-input" value="Q4 yol haritasını tamamla" style="background:var(--bg-card)" />
+            <button type="button" class="btn-pill btn-dark" style="padding:6px 12px;border-radius:10px">Kaydet</button>
+            <button type="button" class="icon-btn">✕</button>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#INP-03" data-label="finans tutar tarih kategori select">
+          <div class="item-meta">
+            <span class="item-title">Para Tutarı, Tarih &amp; Kategori Seçici</span>
+            <button type="button" class="id-badge" data-id="#INP-03">#INP-03</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div style="display:flex;align-items:center;gap:6px;background:var(--bg-canvas);border-radius:12px;padding:0 12px;width:130px">
+              <span class="muted" style="font-size:13px;font-weight:600">₺</span>
+              <input type="number" value="45000" style="border:none;background:transparent;width:100%;font-size:13px;font-weight:600;outline:none;padding:8px 0" />
+            </div>
+            <input type="date" class="zen-input" value="2026-12-08" style="flex:1" />
+            <select class="zen-input" style="width:95px">
+              <option>İş</option>
+              <option>Özel</option>
+              <option>Spor</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#INP-04" data-label="notlar editör tiptap araç çubuğu h1 h2 bold italic liste">
+          <div class="item-meta">
+            <span class="item-title">TipTap Kağıt Editör Araç Çubuğu</span>
+            <button type="button" class="id-badge" data-id="#INP-04">#INP-04</button>
+          </div>
+          <div class="editor-bar">
+            <button type="button" class="editor-btn toggle-ed active">H1</button>
+            <button type="button" class="editor-btn toggle-ed">H2</button>
+            <button type="button" class="editor-btn toggle-ed">P</button>
+            <span style="width:1px;height:16px;background:var(--border-soft);margin:0 2px"></span>
+            <button type="button" class="editor-btn toggle-ed"><strong>B</strong></button>
+            <button type="button" class="editor-btn toggle-ed"><em>I</em></button>
+            <button type="button" class="editor-btn toggle-ed"><u>U</u></button>
+            <button type="button" class="editor-btn toggle-ed"><s>S</s></button>
+            <button type="button" class="editor-btn toggle-ed">🖍</button>
+            <span style="width:1px;height:16px;background:var(--border-soft);margin:0 2px"></span>
+            <button type="button" class="editor-btn toggle-ed">• Liste</button>
+            <button type="button" class="editor-btn toggle-ed">☑ Kontrol</button>
+            <button type="button" class="editor-btn toggle-ed">❝ Alıntı</button>
+            <button type="button" class="editor-btn">↶</button>
+            <button type="button" class="editor-btn">↷</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. GÖSTERGELER & TAŞLAR -->
+    <section id="sec-indicators" class="pool-section">
+      <div class="section-head">
+        <h2>5. Göstergeler, İlerleme Çubukları, Rozetler &amp; Zen Taşları</h2>
+        <p>Üst çubuktaki Oran kaydırıcısını oynatarak tüm göstergeleri canlı test edin</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#IND-01" data-label="zen taşları svg logo denge">
+          <div class="item-meta">
+            <span class="item-title">ZenStones SVG (5 Eşik: 15/35/55/75/92)</span>
+            <button type="button" class="id-badge" data-id="#IND-01">#IND-01</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;padding:6px 0" id="mainZenStones"></div>
+        </div>
+
+        <div class="pool-item" data-id="#IND-02" data-label="progress ring dairesel halka ilerleme">
+          <div class="item-meta">
+            <span class="item-title">ProgressRing SVG (Normal &amp; Koyu Ters)</span>
+            <button type="button" class="id-badge" data-id="#IND-02">#IND-02</button>
+          </div>
+          <div class="row" style="gap:16px;padding:10px 0">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+              <div id="ringSm"></div>
+              <span class="small muted">28px Normal</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+              <div id="ringLg"></div>
+              <span class="small muted">44px Büyük</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--pill-dark-bg);padding:10px 14px;border-radius:16px">
+              <div id="ringInv"></div>
+              <span class="small" style="color:var(--pill-dark-ink);opacity:0.8">28px Ters</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#IND-03" data-label="doğrusal ilerleme çubuğu progress bar bütçe">
+          <div class="item-meta">
+            <span class="item-title">Doğrusal İlerleme Çubukları</span>
+            <button type="button" class="id-badge" data-id="#IND-03">#IND-03</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div><div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:4px"><span>İş</span><span class="live-pct-text tabular">%62</span></div><div class="bar-track"><div class="bar-fill live-bar" style="background:#5B8A68;width:62%"></div></div></div>
+            <div><div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:4px"><span>Özel</span><span class="live-pct-text tabular">%62</span></div><div class="bar-track"><div class="bar-fill live-bar" style="background:#D97E6A;width:62%"></div></div></div>
+            <div><div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:4px"><span>Bakım</span><span class="live-pct-text tabular">%62</span></div><div class="bar-track"><div class="bar-fill live-bar" style="background:#9A8AC4;width:62%"></div></div></div>
+            <div><div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:4px"><span>Finans Bütçe (&ge;%90 mercan)</span><span class="live-pct-text tabular">%62</span></div><div class="bar-track" style="height:8px"><div id="budgetLiveBar" class="bar-fill" style="background:#5B8A68;width:62%"></div></div></div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#IND-04" data-label="su takibi segmented bar 8 bardak">
+          <div class="item-meta">
+            <span class="item-title">Su Takibi Widget (Canlı Sayaç)</span>
+            <button type="button" class="id-badge" data-id="#IND-04">#IND-04</button>
+          </div>
+          <div id="waterWidgetPool"></div>
+        </div>
+
+        <div class="pool-item" data-id="#IND-05" data-label="yığılmış dağılım çubuğu spor kuvvet kardiyo">
+          <div class="item-meta">
+            <span class="item-title">Çoklu Dağılım Çubuğu (Spor / Finans)</span>
+            <button type="button" class="id-badge" data-id="#IND-05">#IND-05</button>
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:6px">
+              <span class="muted">Kuvvet %48 · Kardiyo %34 · Mobilite %18</span>
+              <strong class="tabular">185 dk</strong>
+            </div>
+            <div style="display:flex;height:10px;border-radius:9999px;overflow:hidden;gap:2px">
+              <div style="width:48%;background:#D49B4B"></div>
+              <div style="width:34%;background:#5B8A68"></div>
+              <div style="width:18%;background:#9A8AC4"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#IND-06" data-label="rozetler badge etiket durum bu ay rutin süre">
+          <div class="item-meta">
+            <span class="item-title">Rozetler &amp; Durum Etiketleri</span>
+            <button type="button" class="id-badge" data-id="#IND-06">#IND-06</button>
+          </div>
+          <div class="row">
+            <span class="zen-badge" style="background:var(--accent-green-soft);color:#5B8A68">● Bu ay</span>
+            <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted)">✦ Günlük Özet</span>
+            <span class="zen-badge tabular" style="background:var(--bg-subtle);color:var(--ink-primary)">%62 bütçe</span>
+            <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted);font-weight:500">Sabah · Cilt</span>
+            <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted);font-weight:500">45 dk</span>
+            <span class="zen-badge" style="background:var(--bg-card);border:1px solid var(--border-soft)"><span style="width:8px;height:8px;border-radius:9999px;background:#D49B4B"></span>%62</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. NAVİGASYON -->
+    <section id="sec-nav" class="pool-section">
+      <div class="section-head">
+        <h2>6. Navigasyon, Ay Seçici &amp; Haftalık Gün Şeridi</h2>
+        <p>Üst çubuk sekmeleri, ay gezgini ve Bento düzenleme başlığı</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item span-full" data-id="#NAV-01" data-label="üst çubuk topnav sekmeler avatar ayarlar tema yüzde">
+          <div class="item-meta">
+            <span class="item-title">TopNav Üst Çubuk (Tıklanabilir Sekmeler)</span>
+            <button type="button" class="id-badge" data-id="#NAV-01">#NAV-01</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:20px;background:var(--bg-canvas);border:1px solid var(--border-soft);overflow-x:auto">
+            <button type="button" class="circle-arrow" style="width:36px;height:36px;font-weight:700">G</button>
+            <div class="interactive-seg" style="display:flex;align-items:center;gap:4px;padding:4px;border-radius:9999px;background:var(--card-glass);border:1px solid var(--border-soft)">
+              <button type="button" class="btn-pill seg-btn active" style="padding:5px 12px">Bugün</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">İş</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Takvim</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Alışveriş</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Bakım</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Spor</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Alışkanlıklar</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Notlar</button>
+              <button type="button" class="btn-pill seg-btn" style="padding:5px 12px">Finans</button>
+            </div>
+            <div class="row" style="flex-shrink:0">
+              <button type="button" class="circle-arrow" style="width:36px;height:36px">⚙</button>
+              <button type="button" class="circle-arrow" style="width:36px;height:36px">🌙</button>
+              <span class="zen-badge tabular" style="background:var(--bg-card);border:1px solid var(--border-soft);padding:6px 12px">
+                <span style="width:8px;height:8px;border-radius:9999px;background:#D49B4B"></span>
+                <span class="live-pct-text">%62</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#NAV-02" data-label="haftalık gün şeridi pzt sal çar per cum cmt paz">
+          <div class="item-meta">
+            <span class="item-title">Haftalık Gün Şeridi (7 Gün)</span>
+            <button type="button" class="id-badge" data-id="#NAV-02">#NAV-02</button>
+          </div>
+          <div class="week-grid" id="weekStripPool"></div>
+        </div>
+
+        <div class="pool-item" data-id="#NAV-03" data-label="ay seçici bu ay rozet bu aya dön">
+          <div class="item-meta">
+            <span class="item-title">Ay Gezgini (Bu ay vs Geçmiş/Gelecek)</span>
+            <button type="button" class="id-badge" data-id="#NAV-03">#NAV-03</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="row">
+              <button type="button" class="circle-arrow">&lsaquo;</button>
+              <strong style="font-size:15px">Aralık 2026</strong>
+              <button type="button" class="circle-arrow">&rsaquo;</button>
+              <span class="zen-badge" style="background:var(--accent-green-soft);color:#5B8A68">● Bu ay</span>
+            </div>
+            <div class="row">
+              <button type="button" class="circle-arrow">&lsaquo;</button>
+              <strong style="font-size:15px">Kasım 2026</strong>
+              <button type="button" class="circle-arrow">&rsaquo;</button>
+              <button type="button" class="btn-pill btn-soft" style="padding:4px 11px;font-size:11px">Bu aya dön</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. BENTO KART HAVUZU & CANLI BOYUT/YOĞUNLUK TESTİ -->
+    <section id="sec-bento" class="pool-section">
+      <div class="section-head">
+        <h2>7. Bento Kart Havuzu &amp; Canlı Boyut / Yoğunluk Testi</h2>
+        <p>Her kartın genişliğini (1/3, 1/2, 2/3, Tam) ve yoğunluğunu (K / N / G) canlı değiştirip kıyaslayın</p>
+      </div>
+
+      <div class="bento-lab-toolbar">
+        <div class="row">
+          <button id="toggleBentoEdit" type="button" class="btn-pill btn-dark">⊞ Düzeni Özelleştir: Açık</button>
+          <button type="button" class="btn-pill btn-soft preset-btn" data-preset="default">Varsayılan</button>
+          <button type="button" class="btn-pill btn-soft preset-btn" data-preset="compact4">Tümü 1/3 · K</button>
+          <button type="button" class="btn-pill btn-soft preset-btn" data-preset="half6">Tümü 1/2 · N</button>
+          <button type="button" class="btn-pill btn-soft preset-btn" data-preset="wide8">Tümü Tam · G</button>
+        </div>
+        <div class="small muted">Masaüstünde (&ge;980px) gerçek 12-sütun Bento Grid çalışır.</div>
+      </div>
+
+      <div id="bentoLabGrid" class="bento-grid-12"></div>
+    </section>
+
+    <!-- 8. MODÜL ÖZEL BİLEŞENLERİ & MODAL -->
+    <section id="sec-modules" class="pool-section">
+      <div class="section-head">
+        <h2>8. Modül Özel Parçaları &amp; Modal Katmanı</h2>
+        <p>Takvim hücreleri, Alışkanlık zinciri, Aylık Faturalar, Finans KPI ve Modal diyaloğu</p>
+      </div>
+      <div class="pool-grid">
+        <div class="pool-item" data-id="#MOD-CAL" data-label="takvim ay hücresi etkinlik bugünü göster">
+          <div class="item-meta">
+            <span class="item-title">Takvim Hücresi &amp; Etkinlik Hapları</span>
+            <button type="button" class="id-badge" data-id="#MOD-CAL">#MOD-CAL</button>
+          </div>
+          <div class="cal-grid">
+            <div class="cal-cell"><span class="small muted">7</span><span class="small muted">Boş gün</span></div>
+            <div class="cal-cell" style="border-color:var(--accent-work)">
+              <span class="zen-badge" style="background:var(--pill-dark-bg);color:var(--pill-dark-ink);width:22px;height:22px;padding:0;justify-content:center">8</span>
+              <div class="cal-event" style="background:#5B8A68">Q4 Sunumu</div>
+            </div>
+            <div class="cal-cell">
+              <span class="small" style="font-weight:600">9</span>
+              <div class="cal-event" style="background:#9A8AC4">Diş kontrolü</div>
+              <div class="cal-event" style="background:#D49B4B">5K Koşu</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#MOD-HABIT" data-label="alışkanlıklar 7 günlük zincir matris seri streak">
+          <div class="item-meta">
+            <span class="item-title">Alışkanlık 7-Günlük Zincir (Canlı)</span>
+            <button type="button" class="id-badge" data-id="#MOD-HABIT">#MOD-HABIT</button>
+          </div>
+          <div id="habitRowPool" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:16px;background:var(--bg-inner)"></div>
+        </div>
+
+        <div class="pool-item" data-id="#MOD-BILL" data-label="faturalar aylık ödeme satırı ödendi bekliyor">
+          <div class="item-meta">
+            <span class="item-title">Aylık Fatura Satırları (Canlı)</span>
+            <button type="button" class="id-badge" data-id="#MOD-BILL">#MOD-BILL</button>
+          </div>
+          <div id="billListPool" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+
+        <div class="pool-item" data-id="#MOD-KPI" data-label="finans kpi stat kartı net bakiye gelir bütçe gider">
+          <div class="item-meta">
+            <span class="item-title">Finans KPI Kartları</span>
+            <button type="button" class="id-badge" data-id="#MOD-KPI">#MOD-KPI</button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-box"><div class="small muted">Net Bakiye</div><div class="font-display" style="font-size:18px;font-weight:700">₺70.000</div></div>
+            <div class="kpi-box"><div class="small muted">Aylık Gelir</div><div class="font-display" style="font-size:18px;font-weight:700;color:#5B8A68">₺70.000</div></div>
+            <div class="kpi-box"><div class="small muted">Hedef Bütçe</div><div class="font-display" style="font-size:18px;font-weight:700">₺45.000</div></div>
+            <div class="kpi-box"><div class="small muted">Toplam Gider</div><div class="font-display" style="font-size:18px;font-weight:700;color:#D97E6A">₺12.400</div></div>
+          </div>
+        </div>
+
+        <div class="pool-item" data-id="#MOD-MODAL" data-label="modal pencere ayarlar dialog backdrop">
+          <div class="item-meta">
+            <span class="item-title">Zen Modal &amp; Backdrop Katmanı</span>
+            <button type="button" class="id-badge" data-id="#MOD-MODAL">#MOD-MODAL</button>
+          </div>
+          <div class="row" style="justify-content:space-between">
+            <span class="small muted">Orta hizalı bulanık arka plan katmanı (ESC ile kapanır).</span>
+            <button id="openModalBtn" type="button" class="btn-pill btn-dark">Modal Önizlemeyi Aç</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. MODÜLER WIDGET KATALOĞU & VERİ SÖZLEŞMELERİ -->
+    <section id="sec-widgets" class="pool-section">
+      <div class="section-head">
+        <h2>9. Modüler Widget Kataloğu &amp; Veri Sözleşmeleri (10 Yeni Widget)</h2>
+        <p>Ana Pano'ya tüm modüllerden eklenebilecek widget önerileri · Her kartın ihtiyaç duyduğu DB tablosu/alanı altında işaretlidir</p>
+      </div>
+
+      <div class="bento-lab-toolbar">
+        <div id="wgtModuleFilters" class="row"></div>
+        <div class="row">
+          <button id="toggleContractBtn" type="button" class="btn-pill btn-dark">🗄 Veri Sözleşmesi: Açık</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="default">Varsayılan</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="compact4">Tümü 1/3 · K</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="half6">Tümü 1/2 · N</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="wide8">Tümü Tam · G</button>
+        </div>
+      </div>
+
+      <div id="widgetCatalogGrid" class="bento-grid-12"></div>
+    </section>
+  </main>
+
+  <!-- Modal Overlay -->
+  <div id="demoModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <div>
+          <h3 class="font-display" style="margin:0;font-size:17px;font-weight:700">Örnek Zen Modal Penceresi</h3>
+          <div class="small muted">Ayarlar ve PDF Rapor modallarıyla aynı katman stili</div>
+        </div>
+        <button id="closeModalBtn" type="button" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--bg-inner);font-size:13px">
+        <div class="row" style="justify-content:space-between"><span>Günlük Su Hedefi</span><strong>8 bardak</strong></div>
+        <div class="row" style="justify-content:space-between"><span>Haftalık Spor Hedefi</span><strong>4 antrenman</strong></div>
+        <div class="row" style="justify-content:space-between"><span>Yedekleme</span><span class="muted">JSON / Yakında Supabase</span></div>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px">
+        <button id="closeModalBtn2" type="button" class="btn-pill btn-dark">Tamam</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Kopyalandı</div>
+
+  <script>
+    // ---------- Toast & Clipboard ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    document.addEventListener('click', (e) => {
+      const badge = e.target.closest('.id-badge');
+      if (!badge) return;
+      const id = badge.getAttribute('data-id');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(id).catch(() => {});
+      }
+      showToast('Kopyalandı: ' + id);
+    });
+
+    // ---------- Theme Toggle ----------
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('themeIcon').textContent = isDark ? '🌙' : '☀️';
+      document.getElementById('themeLabel').textContent = isDark ? 'Koyu Tema' : 'Açık Tema';
+    });
+
+    // ---------- SVG Builders (Exact ZenStones & ProgressRing) ----------
+    function zenStonesSvg(pct, compactSmall) {
+      const thresholds = [15, 35, 55, 75, 92];
+      const colors = [
+        { active: '#D9D2C5', stroke: '#C6BEB0' },
+        { active: '#A9C0CD', stroke: '#92ACBC' },
+        { active: '#E8B89A', stroke: '#D7A180' },
+        { active: '#DD8B76', stroke: '#C97560' },
+        { active: '#6E9A7A', stroke: '#5B8A68' }
+      ];
+      const lit = (i) => pct >= thresholds[i];
+      const h = compactSmall ? 104 : 132;
+      const w = compactSmall ? 128 : 164;
+      return `
+        <svg viewBox="0 0 180 155" width="${w}" height="${h}" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="144" rx="54" ry="5.5" fill="#1C1B19" fill-opacity="0.06" />
+          <g><path d="M36 125C36 111 58 104 90 104C122 104 144 111 144 125C144 137 121 142 90 142C59 142 36 137 36 125Z"
+            fill="${lit(0) ? colors[0].active : '#EAE6DE'}" stroke="${lit(0) ? colors[0].stroke : '#DBD6CC'}" stroke-width="1.2" />
+            <ellipse cx="74" cy="115" rx="18" ry="3.5" fill="#FFFFFF" fill-opacity="0.35" /></g>
+          <g style="transform:${lit(1)?'translateY(0)':'translateY(3px)'};opacity:${lit(1)?1:0.6}">
+            <path d="M48 92C48 80 65 74 90 74C115 74 132 80 132 92C132 103 114 107 90 107C66 107 48 103 48 92Z"
+              fill="${lit(1) ? colors[1].active : '#EAE6DE'}" stroke="${lit(1) ? colors[1].stroke : '#DBD6CC'}" stroke-width="1.2" />
+            <ellipse cx="77" cy="83" rx="14" ry="3" fill="#FFFFFF" fill-opacity="0.32" /></g>
+          <g style="transform:${lit(2)?'translateY(0)':'translateY(4px)'};opacity:${lit(2)?1:0.52}">
+            <path d="M58 63C58 53 71 48 90 48C109 48 122 53 122 63C122 72 108 76 90 76C72 76 58 72 58 63Z"
+              fill="${lit(2) ? colors[2].active : '#EAE6DE'}" stroke="${lit(2) ? colors[2].stroke : '#DBD6CC'}" stroke-width="1.2" />
+            <ellipse cx="79" cy="56" rx="11" ry="2.5" fill="#FFFFFF" fill-opacity="0.35" /></g>
+          <g style="transform:${lit(3)?'translateY(0)':'translateY(5px)'};opacity:${lit(3)?1:0.45}">
+            <path d="M66 38C66 29 76 25 90 25C104 25 114 29 114 38C114 46 103 50 90 50C77 50 66 46 66 38Z"
+              fill="${lit(3) ? colors[3].active : '#EAE6DE'}" stroke="${lit(3) ? colors[3].stroke : '#DBD6CC'}" stroke-width="1.2" />
+            <ellipse cx="82" cy="32" rx="8" ry="2" fill="#FFFFFF" fill-opacity="0.35" /></g>
+          <g style="transform:${lit(4)?'translateY(0)':'translateY(6px)'};opacity:${lit(4)?1:0.4}">
+            <path d="M73 16C73 9 80 6 90 6C100 6 107 9 107 16C107 23 99 26 90 26C81 26 73 23 73 16Z"
+              fill="${lit(4) ? colors[4].active : '#EAE6DE'}" stroke="${lit(4) ? colors[4].stroke : '#DBD6CC'}" stroke-width="1.2" />
+            <ellipse cx="84" cy="11.5" rx="5.5" ry="1.5" fill="#FFFFFF" fill-opacity="0.35" /></g>
+        </svg>`;
+    }
+
+    function progressRingSvg(pct, size, stroke, inverted) {
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const off = c - (Math.max(0, Math.min(100, pct)) / 100) * c;
+      return `
+        <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
+          <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${inverted ? 'rgba(255,255,255,0.18)' : 'rgba(128,124,116,0.22)'}" stroke-width="${stroke}" />
+          <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${inverted ? '#FFFFFF' : '#5B8A68'}" stroke-width="${stroke}"
+            stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" />
+        </svg>`;
+    }
+
+    // ---------- Global Percentage Slider ----------
+    let currentPct = 62;
+    function syncGlobalPct(val) {
+      currentPct = Number(val);
+      document.getElementById('globalPctText').textContent = '%' + currentPct;
+      document.getElementById('mainZenStones').innerHTML = zenStonesSvg(currentPct, false);
+      document.getElementById('ringSm').innerHTML = progressRingSvg(currentPct, 28, 2.8, false);
+      document.getElementById('ringLg').innerHTML = progressRingSvg(currentPct, 44, 4, false);
+      document.getElementById('ringInv').innerHTML = progressRingSvg(currentPct, 28, 2.8, true);
+      document.querySelectorAll('.live-pct-text').forEach((el) => { el.textContent = '%' + currentPct; });
+      document.querySelectorAll('.live-bar').forEach((el) => { el.style.width = currentPct + '%'; });
+      const bBar = document.getElementById('budgetLiveBar');
+      bBar.style.width = currentPct + '%';
+      bBar.style.backgroundColor = currentPct >= 90 ? '#D97E6A' : '#5B8A68';
+      renderBentoLab();
+      if (typeof renderWidgetCatalog === 'function') renderWidgetCatalog();
+    }
+    document.getElementById('globalPct').addEventListener('input', (e) => syncGlobalPct(e.target.value));
+
+    // ---------- Interactive Controls (Checkboxes, Switches, Segmented) ----------
+    function applyChkVisual(btn) {
+      const checked = btn.getAttribute('data-checked') === 'true';
+      const color = btn.getAttribute('data-color') || '#1C1B19';
+      const box = btn.firstElementChild;
+      const text = btn.lastElementChild;
+      if (checked) {
+        box.style.backgroundColor = color;
+        box.style.borderColor = color;
+        box.textContent = '✓';
+        text.classList.add('is-done-text');
+      } else {
+        box.style.backgroundColor = '';
+        box.style.borderColor = '';
+        box.textContent = '';
+        text.classList.remove('is-done-text');
+      }
+    }
+    document.querySelectorAll('.interactive-chk').forEach((btn) => {
+      applyChkVisual(btn);
+      btn.addEventListener('click', () => {
+        btn.setAttribute('data-checked', btn.getAttribute('data-checked') === 'true' ? 'false' : 'true');
+        applyChkVisual(btn);
+      });
+    });
+
+    document.querySelectorAll('.interactive-switch').forEach((sw) => {
+      sw.addEventListener('click', () => sw.classList.toggle('on'));
+    });
+
+    document.querySelectorAll('.interactive-seg').forEach((bar) => {
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        bar.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.toggle-ed').forEach((b) => {
+      b.addEventListener('click', () => b.classList.toggle('active'));
+    });
+
+    // ---------- Water Widget ----------
+    let waterCount = 5;
+    const waterGoal = 8;
+    function renderWaterWidget(container) {
+      let bars = '';
+      for (let i = 0; i < waterGoal; i++) {
+        bars += `<div style="height:8px;border-radius:9999px;background:${i < waterCount ? '#5E97B8' : 'var(--bg-subtle)'}"></div>`;
+      }
+      container.innerHTML = `
+        <div style="border-radius:16px;background:var(--bg-inner);padding:12px">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <span style="font-size:12px;font-weight:600">💧 Su Takibi</span>
+            <span class="small muted tabular" style="font-weight:600">${waterCount} / ${waterGoal} bardak</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:10px">${bars}</div>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn-pill btn-white water-dec" style="flex:1;height:30px;padding:0;border-radius:12px">−</button>
+            <button type="button" class="btn-pill btn-dark water-inc" style="flex:1;height:30px;padding:0;border-radius:12px">+</button>
+          </div>
+        </div>`;
+      container.querySelector('.water-dec').addEventListener('click', () => {
+        waterCount = Math.max(0, waterCount - 1);
+        renderWaterWidget(document.getElementById('waterWidgetPool'));
+        renderBentoLab();
+      });
+      container.querySelector('.water-inc').addEventListener('click', () => {
+        waterCount = Math.min(waterGoal, waterCount + 1);
+        renderWaterWidget(document.getElementById('waterWidgetPool'));
+        renderBentoLab();
+      });
+    }
+    renderWaterWidget(document.getElementById('waterWidgetPool'));
+
+    // ---------- Weekly Strip ----------
+    const weekMock = [
+      { short: 'Pzt', date: '7 Ara', pct: 80, today: false },
+      { short: 'Sal', date: '8 Ara', pct: 62, today: true },
+      { short: 'Çar', date: '9 Ara', pct: 45, today: false },
+      { short: 'Per', date: '10 Ara', pct: 20, today: false },
+      { short: 'Cum', date: '11 Ara', pct: 95, today: false },
+      { short: 'Cmt', date: '12 Ara', pct: 30, today: false },
+      { short: 'Paz', date: '13 Ara', pct: 0, today: false },
+    ];
+    let selectedWeekIdx = 1;
+    function renderWeekStrip() {
+      const el = document.getElementById('weekStripPool');
+      el.innerHTML = weekMock.map((d, i) => {
+        const active = i === selectedWeekIdx;
+        return `
+          <button type="button" class="day-pill ${active ? 'active' : ''}" data-widx="${i}">
+            ${d.today ? '<span style="position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:9999px;background:#5B8A68"></span>' : ''}
+            <div style="text-align:center">
+              <div style="font-size:12px;font-weight:600">${d.short}</div>
+              <div style="font-size:10px;opacity:0.7">${d.date}</div>
+            </div>
+            ${progressRingSvg(d.pct, 26, 2.6, active)}
+          </button>`;
+      }).join('');
+      el.querySelectorAll('[data-widx]').forEach((b) => {
+        b.addEventListener('click', () => {
+          selectedWeekIdx = Number(b.getAttribute('data-widx'));
+          renderWeekStrip();
+        });
+      });
+    }
+    renderWeekStrip();
+
+    // ---------- Section 7: Bento Card Pool (Interactive Live Sizes & Densities) ----------
+    let bentoEditMode = true;
+    const bentoDefaults = [
+      { id: 'hero', code: '#CARD-HERO', label: 'Odak Özeti', span: 12, density: 'normal' },
+      { id: 'work', code: '#CARD-WORK', label: 'İş', span: 4, density: 'normal' },
+      { id: 'private', code: '#CARD-PRIVATE', label: 'Özel', span: 4, density: 'normal' },
+      { id: 'selfcare', code: '#CARD-SELFCARE', label: 'Bakım', span: 4, density: 'normal' },
+      { id: 'schedule', code: '#CARD-SCHEDULE', label: 'Günlük Program', span: 4, density: 'normal' },
+      { id: 'trackers', code: '#CARD-TRACKERS', label: 'Takipçiler', span: 4, density: 'normal' },
+      { id: 'upcoming', code: '#CARD-UPCOMING', label: 'Yaklaşanlar', span: 4, density: 'normal' },
+      { id: 'finance', code: '#CARD-FINANCE', label: 'Finans Özeti', span: 4, density: 'normal' },
+    ];
+    let bentoState = JSON.parse(JSON.stringify(bentoDefaults));
+
+    const mockWork = [
+      { title: 'Q4 yol haritasını netleştir', done: true },
+      { title: 'Tasarım sistemi token denetimi', done: true },
+      { title: 'Haftalık ekip senkronu notları', done: false },
+      { title: 'API kontrat incelemesi', done: false },
+      { title: 'Mobil ekran prototip kontrolü', done: false },
+    ];
+    const mockPrivate = [
+      { title: 'Kuru temizlemeden teslim al', done: true },
+      { title: 'Pasaport randevu kontrolü', done: false },
+      { title: 'Kitap okuma · 30 dk', done: false },
+    ];
+    const mockRoutines = [
+      { name: 'Yüz temizleyici', period: 'Sabah', tag: 'Cilt', done: true },
+      { name: 'C Vitamini Serum', period: 'Sabah', tag: 'Serum', done: true },
+      { name: 'Güneş Kremi SPF 50', period: 'Sabah', tag: 'Koruma', done: false },
+      { name: 'Retinol Bakım', period: 'Akşam', tag: 'Gece', done: false },
+      { name: 'Uyku Çayı', period: 'Akşam', tag: 'Dinlenme', done: false },
+    ];
+    const mockSched = [
+      { time: '09:00', title: 'Derin odak · Ürün mimarisi', dur: '90 dk', done: true },
+      { time: '11:30', title: 'Tasarım geri bildirim toplantısı', dur: '45 dk', done: true },
+      { time: '14:30', title: 'Bileşen havuzu incelemesi', dur: '60 dk', done: false },
+      { time: '17:30', title: 'Koşu & mobilite rutini', dur: '45 dk', done: false },
+      { time: '20:30', title: 'Akşam dinlenme & okuma', dur: '30 dk', done: false },
+    ];
+    let moodActive = 'Orta';
+
+    function renderCardInner(c) {
+      const isCompact = c.density === 'compact';
+      const isTall = c.density === 'tall';
+      const padClass = 'd-' + c.density;
+
+      if (c.id === 'hero') {
+        const showStones = !(c.span === 4 && isCompact);
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div class="hero-split" style="display:flex;flex-direction:column;gap:14px">
+              <div>
+                ${!isCompact ? '<span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted);margin-bottom:6px">✦ Günlük Özet</span>' : ''}
+                <div class="font-display" style="font-size:${c.span >= 8 ? 30 : 24}px;font-weight:700;letter-spacing:-0.02em">Salı</div>
+                <div class="small muted">8 Aralık · Odak ve denge günü</div>
+              </div>
+              ${showStones ? `<div style="display:flex;justify-content:center">${zenStonesSvg(currentPct, c.span < 8)}</div>` : ''}
+              <div>
+                <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:8px">
+                  <span class="font-display tabular" style="font-size:${isCompact ? 34 : 42}px;font-weight:700">%${currentPct}</span>
+                  <span class="small muted">tamamlandı</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:${isCompact ? 5 : 7}px">
+                  <div class="row" style="gap:8px"><span class="small muted" style="width:42px">İş</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${currentPct}%;background:#5B8A68"></div></div><span class="small tabular" style="width:32px;text-align:right;font-weight:600">%${currentPct}</span></div>
+                  <div class="row" style="gap:8px"><span class="small muted" style="width:42px">Özel</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:45%;background:#D97E6A"></div></div><span class="small tabular" style="width:32px;text-align:right;font-weight:600">%45</span></div>
+                  <div class="row" style="gap:8px"><span class="small muted" style="width:42px">Bakım</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:75%;background:#9A8AC4"></div></div><span class="small tabular" style="width:32px;text-align:right;font-weight:600">%75</span></div>
+                </div>
+              </div>
+            </div>
+            ${isTall ? `
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-soft);text-align:center">
+                <div class="kpi-box" style="padding:8px"><div class="small muted">Görevler</div><strong>3/8</strong></div>
+                <div class="kpi-box" style="padding:8px"><div class="small muted">Rutin</div><strong>2/5</strong></div>
+                <div class="kpi-box" style="padding:8px"><div class="small muted">Su</div><strong>${waterCount}/8</strong></div>
+              </div>` : ''}
+          </div>`;
+      }
+
+      if (c.id === 'work' || c.id === 'private') {
+        const isWork = c.id === 'work';
+        const list = isWork ? mockWork : mockPrivate;
+        const accent = isWork ? '#5B8A68' : '#D97E6A';
+        const items = isCompact ? list.slice(0, 3) : list;
+        const pct = Math.round((list.filter((x) => x.done).length / list.length) * 100);
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">${isWork ? 'İş' : 'Özel'}</strong>
+                <div class="row" style="gap:6px">
+                  ${isTall ? `<span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted)">${list.filter(x=>x.done).length}/${list.length}</span>` : ''}
+                  <strong class="tabular" style="font-size:14px">%${pct}</strong>
+                </div>
+              </div>
+              <div class="bar-track" style="margin-bottom:12px"><div class="bar-fill" style="width:${pct}%;background:${accent}"></div></div>
+              <div class="two-col-wide">
+                ${items.map((t, idx) => `
+                  <button type="button" class="chk-row bento-task-toggle" data-kind="${c.id}" data-idx="${idx}">
+                    <span class="chk-box" style="${t.done ? `background:${accent};border-color:${accent}` : ''}">${t.done ? '✓' : ''}</span>
+                    <span class="${t.done ? 'is-done-text' : ''}">${t.title}</span>
+                  </button>`).join('')}
+              </div>
+              ${isCompact && list.length > items.length ? `<div class="small muted" style="margin-top:6px">+${list.length - items.length} görev daha</div>` : ''}
+            </div>
+            <input type="text" class="zen-input" style="margin-top:12px" placeholder="${isWork ? '+ İş görevi ekle...' : '+ Kişisel görev ekle...'}" />
+          </div>`;
+      }
+
+      if (c.id === 'selfcare') {
+        const items = isCompact ? mockRoutines.slice(0, 3) : isTall ? mockRoutines : mockRoutines.slice(0, 4);
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">Bakım</strong>
+                <strong class="tabular" style="font-size:14px">%40</strong>
+              </div>
+              <div class="bar-track" style="margin-bottom:12px"><div class="bar-fill" style="width:40%;background:#9A8AC4"></div></div>
+              <div class="two-col-wide">
+                ${items.map((r, idx) => `
+                  <button type="button" class="chk-row bento-routine-toggle" data-idx="${idx}" style="justify-content:space-between">
+                    <span style="display:flex;align-items:center;gap:10px">
+                      <span class="chk-box" style="${r.done ? 'background:#9A8AC4;border-color:#9A8AC4' : ''}">${r.done ? '✓' : ''}</span>
+                      <span class="${r.done ? 'is-done-text' : ''}">${r.name}</span>
+                    </span>
+                    <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted)">${isTall ? r.period + ' · ' + r.tag : r.tag}</span>
+                  </button>`).join('')}
+              </div>
+            </div>
+            <button type="button" class="btn-pill btn-soft" style="width:100%;margin-top:12px;border-radius:12px">Tüm sabah &amp; akşam rutinini aç →</button>
+          </div>`;
+      }
+
+      if (c.id === 'schedule') {
+        const items = isCompact ? mockSched.slice(0, 3) : mockSched;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <strong class="font-display" style="font-size:15px">Günlük Program</strong>
+                <span class="small muted tabular">${mockSched.filter(s=>s.done).length}/${mockSched.length}</span>
+              </div>
+              <div class="two-col-wide">
+                ${items.map((s, idx) => `
+                  <button type="button" class="chk-row bento-sched-toggle" data-idx="${idx}" style="padding:5px 6px;border-radius:12px;background:var(--bg-inner)">
+                    <span class="chk-circle" style="${s.done ? 'background:#5B8A68;border-color:#5B8A68' : ''}">${s.done ? '✓' : ''}</span>
+                    <span class="small muted tabular" style="font-weight:600;width:38px">${s.time}</span>
+                    <span class="${s.done ? 'is-done-text' : ''}" style="flex:1">${s.title}</span>
+                    ${isTall ? `<span class="zen-badge" style="background:var(--bg-card);color:var(--ink-muted)">${s.dur}</span>` : ''}
+                  </button>`).join('')}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:12px">
+              <input type="time" class="zen-input" value="16:00" style="width:92px" />
+              <input type="text" class="zen-input" placeholder="Zaman bloğu ekle..." />
+            </div>
+          </div>`;
+      }
+
+      if (c.id === 'trackers') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <strong class="font-display" style="font-size:15px">Takipçiler</strong>
+                ${isTall ? '<span class="small muted">3 alışkanlık →</span>' : ''}
+              </div>
+              <div class="two-col-wide">
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <button type="button" class="chk-row interactive-chk" data-color="#1C1B19" data-checked="true"><span class="chk-box">✓</span><span>D3 + Magnezyum</span></button>
+                  <button type="button" class="chk-row interactive-chk" data-color="#1C1B19" data-checked="false"><span class="chk-box"></span><span>Omega-3</span></button>
+                  ${!isCompact ? '<input type="text" class="zen-input" style="margin-top:6px" placeholder="+ Takipçi ekle..." />' : ''}
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <div class="bento-water-slot"></div>
+                  <div>
+                    <div class="small muted" style="font-weight:600;margin-bottom:4px">Günlük Enerji</div>
+                    <div class="seg-bar" style="width:100%">
+                      ${['Düşük', 'Orta', 'Yüksek'].map((m) => `<button type="button" class="seg-btn bento-mood-btn ${moodActive===m?'active':''}" data-mood="${m}" style="flex:1">${m}</button>`).join('')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (c.id === 'upcoming') {
+        const evs = [
+          { title: 'Diş hekimi kontrolü', date: '2026-12-09', color: '#9A8AC4' },
+          { title: 'Koşu kulübü 5K', date: '2026-12-13', color: '#D49B4B' },
+          { title: 'Aylık finans kapanışı', date: '2026-12-24', color: '#5B8A68' },
+          { title: 'Pazar aile kahvaltısı', date: '2026-12-13', color: '#D97E6A' },
+        ].slice(0, isCompact ? 2 : 4);
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <strong class="font-display" style="font-size:15px">Yaklaşanlar</strong>
+                <span class="btn-ghost">Takvim →</span>
+              </div>
+              <div class="two-col-wide">
+                ${evs.map((e) => `
+                  <div class="row" style="justify-content:space-between;padding:9px 12px;border-radius:14px;background:var(--bg-inner)">
+                    <div><div style="font-size:13px;font-weight:500">${e.title}</div><div class="small muted">${e.date}</div></div>
+                    <span style="width:9px;height:9px;border-radius:9999px;background:${e.color}"></span>
+                  </div>`).join('')}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+              ${isTall ? '<div class="row" style="justify-content:space-between;padding:10px 12px;border-radius:14px;background:var(--bg-soft);border:1px solid var(--border-soft);font-size:12px"><span class="muted">Aktif Alışkanlıklar</span><strong>3 takip ediliyor →</strong></div>' : ''}
+              <div class="row" style="justify-content:space-between;padding:10px 12px;border-radius:14px;background:var(--bg-soft);border:1px solid var(--border-soft);font-size:12px"><span class="muted">Haftalık Spor Hedefi</span><strong>2/4 tamamlandı</strong></div>
+            </div>
+          </div>`;
+      }
+
+      // finance
+      return `
+        <div class="zen-card bento-card ${padClass}">
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:10px">
+              <strong class="font-display" style="font-size:15px">▤ Finans Özeti</strong>
+              <span class="btn-ghost">Finans →</span>
+            </div>
+            <div class="two-col-wide">
+              <div>
+                <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                  <div>
+                    <div class="small muted">Aralık 2026 · Net Bakiye</div>
+                    <div class="font-display tabular" style="font-size:22px;font-weight:700">₺57.600</div>
+                  </div>
+                  <span class="zen-badge tabular" style="background:var(--bg-canvas)">%28 bütçe</span>
+                </div>
+                <div class="bar-track" style="height:8px;margin-bottom:6px"><div class="bar-fill" style="width:28%;background:#5B8A68"></div></div>
+                <div class="row small muted" style="justify-content:space-between"><span>Harcanan: ₺12.400</span><span>Hedef: ₺45.000</span></div>
+              </div>
+              ${!isCompact ? `
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+                    <div class="kpi-box" style="padding:8px"><div style="font-size:10px" class="muted">Gelir</div><strong class="small tabular">₺70.000</strong></div>
+                    <div class="kpi-box" style="padding:8px"><div style="font-size:10px" class="muted">Gider</div><strong class="small tabular">₺12.400</strong></div>
+                    <div class="kpi-box" style="padding:8px"><div style="font-size:10px" class="muted">Kalan</div><strong class="small tabular" style="color:#5B8A68">₺32.600</strong></div>
+                  </div>
+                  ${isTall ? '<div class="row small" style="justify-content:space-between;padding:8px 10px;border-radius:12px;background:var(--bg-inner)"><span>Ev Kirası (15. gün)</span><strong>₺22.000</strong></div>' : ''}
+                </div>` : ''}
+            </div>
+          </div>
+          ${!isTall ? '<div class="small muted" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--bg-soft)">2 ödenmemiş fatura · Toplam <strong style="color:var(--ink-primary)">₺23.450</strong></div>' : ''}
+        </div>`;
+    }
+
+    function renderBentoLab() {
+      const grid = document.getElementById('bentoLabGrid');
+      grid.innerHTML = bentoState.map((c, idx) => `
+        <div class="bento-slot pool-item-bento ${bentoEditMode ? 'edit-frame' : ''}" data-span="${c.span}" data-id="${c.code}" data-label="${c.label.toLowerCase()} kart bento">
+          ${bentoEditMode ? `
+            <div class="bento-chrome">
+              <div class="row" style="gap:6px">
+                <span class="muted">⋮⋮</span>
+                <strong>${c.label}</strong>
+                <button type="button" class="id-badge" data-id="${c.code}">${c.code}</button>
+              </div>
+              <div class="row" style="gap:4px">
+                <div class="compact-group">
+                  <button type="button" class="compact-btn move-card-btn" data-idx="${idx}" data-dir="-1" ${idx===0?'disabled':''}>&lsaquo;</button>
+                  <button type="button" class="compact-btn move-card-btn" data-idx="${idx}" data-dir="1" ${idx===bentoState.length-1?'disabled':''}>&rsaquo;</button>
+                </div>
+                <div class="compact-group">
+                  ${[4,6,8,12].map((sp) => `<button type="button" class="compact-btn span-btn ${c.span===sp?'active':''}" data-idx="${idx}" data-span="${sp}">${sp===4?'1/3':sp===6?'1/2':sp===8?'2/3':'Tam'}</button>`).join('')}
+                </div>
+                <div class="compact-group">
+                  ${[['compact','K'],['normal','N'],['tall','G']].map(([d,l]) => `<button type="button" class="compact-btn dens-btn ${c.density===d?'active':''}" data-idx="${idx}" data-dens="${d}">${l}</button>`).join('')}
+                </div>
+              </div>
+            </div>` : ''}
+          ${renderCardInner(c)}
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.bento-water-slot').forEach((w) => renderWaterWidget(w));
+      grid.querySelectorAll('.interactive-chk').forEach((btn) => {
+        applyChkVisual(btn);
+        btn.addEventListener('click', () => {
+          btn.setAttribute('data-checked', btn.getAttribute('data-checked') === 'true' ? 'false' : 'true');
+          applyChkVisual(btn);
+        });
+      });
+      grid.querySelectorAll('.span-btn').forEach((b) => b.addEventListener('click', () => {
+        bentoState[Number(b.dataset.idx)].span = Number(b.dataset.span);
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.dens-btn').forEach((b) => b.addEventListener('click', () => {
+        bentoState[Number(b.dataset.idx)].density = b.dataset.dens;
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.move-card-btn').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx), d = Number(b.dataset.dir), t = i + d;
+        if (t < 0 || t >= bentoState.length) return;
+        const tmp = bentoState[i]; bentoState[i] = bentoState[t]; bentoState[t] = tmp;
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.bento-task-toggle').forEach((b) => b.addEventListener('click', () => {
+        const arr = b.dataset.kind === 'work' ? mockWork : mockPrivate;
+        arr[Number(b.dataset.idx)].done = !arr[Number(b.dataset.idx)].done;
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.bento-routine-toggle').forEach((b) => b.addEventListener('click', () => {
+        mockRoutines[Number(b.dataset.idx)].done = !mockRoutines[Number(b.dataset.idx)].done;
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.bento-sched-toggle').forEach((b) => b.addEventListener('click', () => {
+        mockSched[Number(b.dataset.idx)].done = !mockSched[Number(b.dataset.idx)].done;
+        renderBentoLab();
+      }));
+      grid.querySelectorAll('.bento-mood-btn').forEach((b) => b.addEventListener('click', () => {
+        moodActive = b.dataset.mood;
+        renderBentoLab();
+      }));
+    }
+
+    document.getElementById('toggleBentoEdit').addEventListener('click', (e) => {
+      bentoEditMode = !bentoEditMode;
+      e.currentTarget.textContent = '⊞ Düzeni Özelleştir: ' + (bentoEditMode ? 'Açık' : 'Kapalı');
+      e.currentTarget.className = 'btn-pill ' + (bentoEditMode ? 'btn-dark' : 'btn-white');
+      renderBentoLab();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        if (p === 'default') bentoState = JSON.parse(JSON.stringify(bentoDefaults));
+        if (p === 'compact4') bentoState.forEach((c) => { c.span = 4; c.density = 'compact'; });
+        if (p === 'half6') bentoState.forEach((c) => { c.span = 6; c.density = 'normal'; });
+        if (p === 'wide8') bentoState.forEach((c) => { c.span = 12; c.density = 'tall'; });
+        renderBentoLab();
+      });
+    });
+
+    // ---------- Section 8: Habits & Bills ----------
+    let habitDays = [true, true, false, true, true, true, false];
+    function renderHabitRow() {
+      const labels = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
+      const streak = habitDays.filter(Boolean).length;
+      const el = document.getElementById('habitRowPool');
+      el.innerHTML = `
+        <div>
+          <div style="font-size:13px;font-weight:600">Sabah 20 dk Yürüyüş</div>
+          <div class="small muted">Seri: <strong style="color:#5B8A68">${streak} gün</strong></div>
+        </div>
+        <div class="row" style="gap:5px">
+          ${habitDays.map((on, i) => `
+            <button type="button" data-hidx="${i}" style="width:26px;height:26px;border-radius:9999px;font-size:10px;font-weight:700;
+              background:${on ? '#5B8A68' : 'var(--bg-card)'};color:${on ? '#fff' : 'var(--ink-muted)'};border:1px solid var(--border-soft)">
+              ${labels[i]}
+            </button>`).join('')}
+        </div>`;
+      el.querySelectorAll('[data-hidx]').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.hidx);
+        habitDays[i] = !habitDays[i];
+        renderHabitRow();
+      }));
+    }
+    renderHabitRow();
+
+    const billsMock = [
+      { name: 'Ev Kirası', day: 15, amount: '₺22.000', paid: true },
+      { name: 'İnternet & Fiber', day: 20, amount: '₺690', paid: false },
+    ];
+    function renderBills() {
+      const el = document.getElementById('billListPool');
+      el.innerHTML = billsMock.map((b, i) => `
+        <button type="button" class="chk-row bill-toggle" data-bidx="${i}" style="justify-content:space-between;padding:10px 12px;border-radius:14px;background:var(--bg-inner)">
+          <span style="display:flex;align-items:center;gap:10px">
+            <span class="chk-box" style="${b.paid ? 'background:#5B8A68;border-color:#5B8A68' : ''}">${b.paid ? '✓' : ''}</span>
+            <span class="${b.paid ? 'is-done-text' : ''}" style="font-weight:500">${b.name} <span class="small muted">(${b.day}. gün)</span></span>
+          </span>
+          <strong class="tabular" style="font-size:13px">${b.amount}</strong>
+        </button>`).join('');
+      el.querySelectorAll('.bill-toggle').forEach((btn) => btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.bidx);
+        billsMock[i].paid = !billsMock[i].paid;
+        renderBills();
+      }));
+    }
+    renderBills();
+
+    // ---------- Modal Preview ----------
+    const modal = document.getElementById('demoModal');
+    const closeModal = () => modal.classList.remove('open');
+    document.getElementById('openModalBtn').addEventListener('click', () => modal.classList.add('open'));
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('closeModalBtn2').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    // ---------- Live Pool Search ----------
+    document.getElementById('poolSearch').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      let anyVisible = false;
+      document.querySelectorAll('.pool-section').forEach((sec) => {
+        const items = sec.querySelectorAll('.pool-item, .pool-item-bento');
+        let secMatches = 0;
+        items.forEach((it) => {
+          const hay = ((it.dataset.id || '') + ' ' + (it.dataset.label || '') + ' ' + it.textContent).toLowerCase();
+          const show = !q || hay.includes(q);
+          it.style.display = show ? '' : 'none';
+          if (show) { secMatches++; anyVisible = true; }
+        });
+        sec.classList.toggle('is-hidden', secMatches === 0);
+      });
+      document.getElementById('emptyState').classList.toggle('show', !anyVisible);
+    });
+
+    // ---------- Section 9: Modular Widget Catalog & Data Contracts ----------
+    let wgtShowContracts = true;
+    let wgtActiveModule = 'Tümü';
+    const wgtDefaults = [
+      { id: 'grocery', code: '#WGT-GROCERY', module: 'Alışveriş', label: 'Hızlı Market Listesi', span: 4, density: 'normal', db: 'groceries(id, name, category, list_id, done)', isNewDb: null },
+      { id: 'habits', code: '#WGT-HABITS', module: 'Alışkanlıklar', label: 'Alışkanlık Zinciri & Seri', span: 4, density: 'normal', db: 'habits + habit_logs(habit_id, date)', isNewDb: 'YENİ DB: habit_logs' },
+      { id: 'fitness', code: '#WGT-FITNESS', module: 'Spor', label: 'Haftalık Spor & Süre Dağılımı', span: 4, density: 'normal', db: 'workouts + goals.weekly_workout_goal', isNewDb: null },
+      { id: 'note', code: '#WGT-NOTE', module: 'Notlar', label: 'Sabitli Not / Hızlı Karalama', span: 4, density: 'normal', db: 'notes(id, title, content, pinned)', isNewDb: 'YENİ DB: notes.pinned' },
+      { id: 'minical', code: '#WGT-MINICAL', module: 'Takvim', label: 'Mini Ay Takvimi (Aralık)', span: 4, density: 'normal', db: 'calendar_events(id, title, date, category)', isNewDb: null },
+      { id: 'bills', code: '#WGT-BILLS', module: 'Finans', label: 'Yaklaşan Faturalar', span: 4, density: 'normal', db: 'bills + bill_payments(bill_id, month_key, paid_at)', isNewDb: 'YENİ DB: bill_payments' },
+      { id: 'expense', code: '#WGT-EXPENSE', module: 'Finans', label: 'Hızlı İşlem Ekle (Gelir/Gider)', span: 4, density: 'normal', db: 'transactions(id, type, title, amount, category, date)', isNewDb: null },
+      { id: 'carryover', code: '#WGT-CARRYOVER', module: 'İş', label: 'Devreden / Gecikmiş İşler', span: 4, density: 'normal', db: 'tasks(id, title, due_date, carryover, done)', isNewDb: null },
+      { id: 'focus', code: '#WGT-FOCUS', module: 'Odak', label: 'Zen Odak Zamanlayıcı', span: 4, density: 'normal', db: 'focus_sessions(id, date, duration_min, task_id?)', isNewDb: 'YENİ DB: focus_sessions' },
+      { id: 'pulse', code: '#WGT-PULSE', module: 'Odak', label: 'Günlük Nabız Şeridi', span: 8, density: 'compact', db: 'selector(tasks, day_logs, transactions, monthly_targets)', isNewDb: null },
+    ];
+    let wgtState = JSON.parse(JSON.stringify(wgtDefaults));
+
+    // Interactive widget states
+    let wgtGroceryFilter = 'Tümü';
+    const wgtGroceries = [
+      { name: 'Avokado (2 adet)', cat: 'Market', done: false },
+      { name: 'Yulaf sütü', cat: 'Market', done: true },
+      { name: 'Bulaşık deterjanı', cat: 'Ev', done: false },
+      { name: 'Ekşi maya ekmek', cat: 'Market', done: false },
+    ];
+    const wgtHabits = [
+      { name: '20 dk Yürüyüş', days: [true, true, true, true, false, true, false] },
+      { name: '2L Su İç', days: [true, true, false, true, true, true, true] },
+      { name: '15 Sayfa Kitap', days: [false, true, true, true, false, false, false] },
+    ];
+    const wgtWorkouts = [
+      { name: 'Üst Vücut Kuvvet', meta: '45 dk', type: 'Kuvvet', done: true },
+      { name: '5K Tempo Koşu', meta: '32 dk', type: 'Kardiyo', done: true },
+      { name: 'Mobilite & Esneme', meta: '20 dk', type: 'Mobilite', done: false },
+    ];
+    let wgtNotePinned = true;
+    let wgtNoteBody = 'Ana ekran artık sadece Bugün değil, modüllerden gelen canlı widget merkezi olacak. Önce veri ihtiyaçlarını netleştirip sonra DB şemasını kuruyoruz.';
+    let wgtCalSelectedDay = 9;
+    const wgtCalEvents = {
+      9: [{ title: 'Diş hekimi kontrolü', color: '#9A8AC4' }],
+      13: [{ title: 'Pazar aile kahvaltısı', color: '#D97E6A' }, { title: 'Koşu kulübü 5K', color: '#D49B4B' }],
+      18: [{ title: 'Sprint Planlama', color: '#5B8A68' }],
+      24: [{ title: 'Aylık finans kapanışı', color: '#5B8A68' }],
+    };
+    const wgtBills = [
+      { name: 'Ev Kirası', day: 15, amount: 22000, paid: true },
+      { name: 'İnternet & Fiber', day: 20, amount: 690, paid: false },
+      { name: 'Elektrik', day: 24, amount: 760, paid: false },
+    ];
+    let wgtTxType = 'Gider';
+    let wgtTxCat = 'Market';
+    const wgtTxRecent = [
+      { type: 'Gider', title: 'Organik Market', amount: 1240, cat: 'Market' },
+      { type: 'Gelir', title: 'Danışmanlık Faturası', amount: 18500, cat: 'İş' },
+    ];
+    let wgtCarryover = [
+      { title: 'Vergi beyannamesi evrakı', daysAgo: '2 gün önce' },
+      { title: 'Tasarım sistemi yedek notları', daysAgo: 'Dün' },
+      { title: 'Banka kartı limit güncellemesi', daysAgo: '3 gün önce' },
+    ];
+    let wgtFocusMin = 25;
+    let wgtFocusSec = 25 * 60;
+    let wgtFocusRunning = false;
+    let wgtFocusDoneCount = 2;
+    let wgtFocusInterval = null;
+
+    function formatClock(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function renderWgtModuleFilters() {
+      const mods = ['Tümü', ...new Set(wgtDefaults.map((w) => w.module))];
+      const el = document.getElementById('wgtModuleFilters');
+      el.innerHTML = mods.map((m) => `
+        <button type="button" class="btn-pill ${wgtActiveModule === m ? 'btn-dark' : 'btn-soft'} wgt-mod-btn" data-mod="${m}">
+          ${m}
+        </button>`).join('');
+      el.querySelectorAll('.wgt-mod-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtActiveModule = b.dataset.mod;
+        renderWgtModuleFilters();
+        renderWidgetCatalog();
+      }));
+    }
+
+    function renderWidgetBody(w) {
+      const isCompact = w.density === 'compact';
+      const isTall = w.density === 'tall';
+      const padClass = 'd-' + w.density;
+
+      if (w.id === 'grocery') {
+        const filtered = wgtGroceries.filter((g) => wgtGroceryFilter === 'Tümü' || g.cat === wgtGroceryFilter);
+        const list = isCompact ? filtered.slice(0, 3) : filtered;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🛒 Alışveriş</strong>
+                <div class="compact-group">
+                  ${['Tümü', 'Market', 'Ev'].map((f) => `<button type="button" class="compact-btn wgt-groc-filter ${wgtGroceryFilter===f?'active':''}" data-f="${f}">${f}</button>`).join('')}
+                </div>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((g) => {
+                  const realIdx = wgtGroceries.indexOf(g);
+                  return `
+                    <button type="button" class="chk-row wgt-groc-chk" data-idx="${realIdx}" style="justify-content:space-between">
+                      <span style="display:flex;align-items:center;gap:8px">
+                        <span class="chk-box" style="${g.done?'background:#5B8A68;border-color:#5B8A68':''}">${g.done?'✓':''}</span>
+                        <span class="${g.done?'is-done-text':''}">${g.name}</span>
+                      </span>
+                      <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted)">${g.cat}</span>
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+            ${!isCompact ? `<form class="wgt-groc-form" style="margin-top:10px"><input type="text" class="zen-input" placeholder="+ Ürün ekle (Enter)..." /></form>` : ''}
+          </div>`;
+      }
+
+      if (w.id === 'habits') {
+        const labels = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
+        const list = isCompact ? wgtHabits.slice(0, 2) : wgtHabits;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <strong class="font-display" style="font-size:15px">🔥 Alışkanlıklar</strong>
+                <span class="btn-ghost">Tümü →</span>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((h, hi) => {
+                  const streak = h.days.filter(Boolean).length;
+                  return `
+                    <div class="row" style="justify-content:space-between;padding:8px 10px;border-radius:14px;background:var(--bg-inner)">
+                      <div>
+                        <div style="font-size:12px;font-weight:600">${h.name}</div>
+                        <div class="small muted">Seri: <strong style="color:#5B8A68">${streak}g</strong></div>
+                      </div>
+                      <div class="row" style="gap:3px">
+                        ${h.days.map((on, di) => `
+                          <button type="button" class="wgt-habit-dot" data-hi="${hi}" data-di="${di}"
+                            style="width:20px;height:20px;border-radius:9999px;font-size:9px;font-weight:700;background:${on?'#5B8A68':'var(--bg-card)'};color:${on?'#fff':'var(--ink-muted)'};border:1px solid var(--border-soft)">
+                            ${labels[di]}
+                          </button>`).join('')}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'fitness') {
+        const doneCount = wgtWorkouts.filter((x) => x.done).length;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🏃 Haftalık Spor</strong>
+                <strong class="tabular" style="font-size:13px;color:#D49B4B">${doneCount} / 4 antrenman</strong>
+              </div>
+              <div style="display:flex;height:8px;border-radius:9999px;overflow:hidden;gap:2px;margin-bottom:10px">
+                <div style="width:46%;background:#D49B4B"></div>
+                <div style="width:33%;background:#5B8A68"></div>
+                <div style="width:21%;background:#9A8AC4"></div>
+              </div>
+              ${!isCompact ? `
+                <div class="two-col-wide">
+                  ${wgtWorkouts.map((wo, idx) => `
+                    <button type="button" class="chk-row wgt-wo-chk" data-idx="${idx}" style="justify-content:space-between">
+                      <span style="display:flex;align-items:center;gap:8px">
+                        <span class="chk-box" style="${wo.done?'background:#D49B4B;border-color:#D49B4B':''}">${wo.done?'✓':''}</span>
+                        <span class="${wo.done?'is-done-text':''}">${wo.name}</span>
+                      </span>
+                      <span class="small muted tabular">${wo.meta}</span>
+                    </button>`).join('')}
+                </div>` : '<div class="small muted">Kuvvet 45 dk · Kardiyo 32 dk · Mobilite 20 dk</div>'}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'note') {
+        const words = wgtNoteBody.trim() ? wgtNoteBody.trim().split(/\s+/).length : 0;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">📝 Hızlı Not</strong>
+                <div class="row" style="gap:6px">
+                  <span id="wgtNoteStats" class="small muted tabular">${words} kelime</span>
+                  <button type="button" class="btn-pill wgt-note-pin ${wgtNotePinned?'btn-dark':'btn-soft'}" style="padding:3px 9px;font-size:11px">
+                    ${wgtNotePinned ? '📌 Sabit' : 'Sabitle'}
+                  </button>
+                </div>
+              </div>
+              <textarea id="wgtNoteArea" class="zen-input" rows="${isCompact ? 2 : isTall ? 5 : 3}" style="resize:none;line-height:1.5">${wgtNoteBody}</textarea>
+              ${isTall ? '<div class="row" style="margin-top:8px"><span class="zen-badge" style="background:var(--bg-inner);color:var(--ink-muted)">Son notlar: Mimari Kararlar · Alışveriş Notu</span></div>' : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'minical') {
+        const dayEvs = wgtCalEvents[wgtCalSelectedDay] || [];
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">📅 Aralık 2026</strong>
+                <span class="small muted">${wgtCalSelectedDay} Ara seçili</span>
+              </div>
+              <div class="mini-cal-grid" style="margin-bottom:8px">
+                ${['P','S','Ç','P','C','C','P'].map((d) => `<div class="small muted" style="font-weight:700;padding-bottom:2px">${d}</div>`).join('')}
+                ${Array.from({ length: 14 }, (_, idx) => idx + 7).map((day) => {
+                  const evs = wgtCalEvents[day];
+                  return `
+                    <button type="button" class="mini-cal-day wgt-cal-day ${day===wgtCalSelectedDay?'active':''}" data-day="${day}">
+                      ${day}
+                      ${evs ? `<span class="mini-cal-dot" style="background:${evs[0].color}"></span>` : ''}
+                    </button>`;
+                }).join('')}
+              </div>
+              ${!isCompact ? `
+                <div style="padding:8px 10px;border-radius:12px;background:var(--bg-inner);font-size:12px">
+                  ${dayEvs.length ? dayEvs.map((ev) => `<div class="row" style="gap:6px"><span style="width:7px;height:7px;border-radius:9999px;background:${ev.color}"></span><span>${ev.title}</span></div>`).join('') : '<span class="muted">Seçili günde etkinlik yok</span>'}
+                </div>` : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'bills') {
+        const unpaidSum = wgtBills.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
+        const list = isCompact ? wgtBills.slice(0, 2) : wgtBills;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🧾 Aylık Faturalar</strong>
+                <span class="zen-badge tabular" style="background:var(--bg-canvas);color:${unpaidSum>0?'#D97E6A':'#5B8A68'}">
+                  Kalan: ₺${unpaidSum.toLocaleString('tr-TR')}
+                </span>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((b, idx) => `
+                  <button type="button" class="chk-row wgt-bill-chk" data-idx="${idx}" style="justify-content:space-between;padding:7px 10px;border-radius:12px;background:var(--bg-inner)">
+                    <span style="display:flex;align-items:center;gap:8px">
+                      <span class="chk-box" style="${b.paid?'background:#5B8A68;border-color:#5B8A68':''}">${b.paid?'✓':''}</span>
+                      <span class="${b.paid?'is-done-text':''}">${b.name} <span class="small muted">(${b.day}.gün)</span></span>
+                    </span>
+                    <strong class="tabular" style="font-size:12px">₺${b.amount.toLocaleString('tr-TR')}</strong>
+                  </button>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'expense') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">💸 Hızlı İşlem</strong>
+                <div class="seg-bar">
+                  ${['Gider', 'Gelir'].map((t) => `<button type="button" class="seg-btn wgt-tx-type ${wgtTxType===t?'active':''}" data-t="${t}" style="padding:3px 9px;font-size:11px">${t}</button>`).join('')}
+                </div>
+              </div>
+              <form class="wgt-tx-form" style="display:flex;gap:6px;margin-bottom:8px">
+                <input name="amt" type="number" class="zen-input" placeholder="₺" style="width:76px" required />
+                <input name="title" type="text" class="zen-input" placeholder="Açıklama..." required />
+                <button type="submit" class="btn-pill btn-dark" style="padding:6px 12px;flex-shrink:0">+</button>
+              </form>
+              <div class="row" style="gap:4px;margin-bottom:8px">
+                ${['Market', 'Yeme-İçme', 'Ulaşım', 'İş'].map((c) => `<button type="button" class="btn-pill wgt-tx-cat ${wgtTxCat===c?'btn-dark':'btn-soft'}" data-c="${c}" style="padding:3px 8px;font-size:10px">${c}</button>`).join('')}
+              </div>
+              ${!isCompact ? `
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${wgtTxRecent.slice(0, isTall ? 4 : 2).map((tx) => `
+                    <div class="row small" style="justify-content:space-between;padding:5px 9px;border-radius:10px;background:var(--bg-inner)">
+                      <span>${tx.title} <span class="muted">· ${tx.cat}</span></span>
+                      <strong class="tabular" style="color:${tx.type==='Gelir'?'#5B8A68':'#D97E6A'}">${tx.type==='Gelir'?'+':'-'}₺${tx.amount.toLocaleString('tr-TR')}</strong>
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'carryover') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">⏳ Devreden İşler</strong>
+                <span class="zen-badge tabular" style="background:rgba(217,126,106,0.16);color:#D97E6A">${wgtCarryover.length} bekliyor</span>
+              </div>
+              <div class="two-col-wide">
+                ${wgtCarryover.length ? wgtCarryover.slice(0, isCompact ? 2 : 4).map((t, idx) => `
+                  <div class="row" style="justify-content:space-between;padding:7px 10px;border-radius:12px;background:var(--bg-inner)">
+                    <div><div style="font-size:12px;font-weight:500">${t.title}</div><div class="small muted">${t.daysAgo}</div></div>
+                    <button type="button" class="btn-pill btn-soft wgt-carry-move" data-idx="${idx}" style="padding:4px 9px;font-size:11px">Bugüne Al →</button>
+                  </div>`).join('') : '<div class="small muted" style="padding:10px 0">Devreden görev kalmadı ✓</div>'}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'focus') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">⏱ Zen Odak</strong>
+                <span class="small muted tabular">${wgtFocusDoneCount} oturum tamam</span>
+              </div>
+              <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+                <div id="wgtTimerDisplay" class="font-display tabular" style="font-size:${isCompact?28:34}px;font-weight:700">${formatClock(wgtFocusSec)}</div>
+                <div class="compact-group">
+                  ${[15, 25, 50].map((m) => `<button type="button" class="compact-btn wgt-focus-preset ${wgtFocusMin===m?'active':''}" data-m="${m}">${m}d</button>`).join('')}
+                </div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn-pill btn-dark wgt-focus-toggle" style="flex:1">${wgtFocusRunning ? 'Duraklat' : 'Başlat'}</button>
+                <button type="button" class="btn-pill btn-soft wgt-focus-reset">Sıfırla</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      // pulse
+      return `
+        <div class="zen-card bento-card ${padClass}">
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:8px">
+              <strong class="font-display" style="font-size:15px">✦ Günlük Nabız</strong>
+              <span class="small muted">Çoklu modül canlı özet</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Günlük Tamam</div><strong class="font-display tabular" style="font-size:17px">%${currentPct}</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Su Takibi</div><strong class="font-display tabular" style="font-size:17px;color:#5E97B8">${waterCount}/8</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Enerji</div><strong class="font-display" style="font-size:17px">${moodActive}</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Bütçe Kullanım</div><strong class="font-display tabular" style="font-size:17px;color:#5B8A68">%28</strong></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderWidgetCatalog() {
+      const grid = document.getElementById('widgetCatalogGrid');
+      const filtered = wgtState.filter((w) => wgtActiveModule === 'Tümü' || w.module === wgtActiveModule);
+      grid.innerHTML = filtered.map((w) => {
+        const realIdx = wgtState.indexOf(w);
+        return `
+          <div class="bento-slot pool-item-bento edit-frame" data-span="${w.span}" data-id="${w.code}" data-label="${w.label.toLowerCase()} ${w.module.toLowerCase()} ${w.db.toLowerCase()} widget">
+            <div class="bento-chrome">
+              <div class="row" style="gap:6px">
+                <span class="zen-badge" style="background:var(--bg-card);padding:2px 7px;font-size:10px">${w.module}</span>
+                <strong>${w.label}</strong>
+                <button type="button" class="id-badge" data-id="${w.code}">${w.code}</button>
+              </div>
+              <div class="row" style="gap:4px">
+                <div class="compact-group">
+                  ${[4,6,8,12].map((sp) => `<button type="button" class="compact-btn wgt-span-btn ${w.span===sp?'active':''}" data-idx="${realIdx}" data-span="${sp}">${sp===4?'1/3':sp===6?'1/2':sp===8?'2/3':'Tam'}</button>`).join('')}
+                </div>
+                <div class="compact-group">
+                  ${[['compact','K'],['normal','N'],['tall','G']].map(([d,l]) => `<button type="button" class="compact-btn wgt-dens-btn ${w.density===d?'active':''}" data-idx="${realIdx}" data-dens="${d}">${l}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+            ${renderWidgetBody(w)}
+            ${wgtShowContracts ? `
+              <div class="wgt-contract">
+                <span><strong>Veri:</strong> <code>${w.db}</code></span>
+                ${w.isNewDb ? `<span class="new-db-pill">${w.isNewDb}</span>` : ''}
+              </div>` : ''}
+          </div>`;
+      }).join('');
+
+      // Wire controls cleanly
+      grid.querySelectorAll('.wgt-span-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtState[Number(b.dataset.idx)].span = Number(b.dataset.span);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-dens-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtState[Number(b.dataset.idx)].density = b.dataset.dens;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-groc-filter').forEach((b) => b.addEventListener('click', () => {
+        wgtGroceryFilter = b.dataset.f;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-groc-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtGroceries[i].done = !wgtGroceries[i].done;
+        renderWidgetCatalog();
+      }));
+      const gForm = grid.querySelector('.wgt-groc-form');
+      if (gForm) gForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = gForm.querySelector('input');
+        const val = inp.value.trim();
+        if (!val) return;
+        wgtGroceries.unshift({ name: val, cat: wgtGroceryFilter === 'Ev' ? 'Ev' : 'Market', done: false });
+        renderWidgetCatalog();
+      });
+      grid.querySelectorAll('.wgt-habit-dot').forEach((b) => b.addEventListener('click', () => {
+        const hi = Number(b.dataset.hi), di = Number(b.dataset.di);
+        wgtHabits[hi].days[di] = !wgtHabits[hi].days[di];
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-wo-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtWorkouts[i].done = !wgtWorkouts[i].done;
+        renderWidgetCatalog();
+      }));
+      const notePinBtn = grid.querySelector('.wgt-note-pin');
+      if (notePinBtn) notePinBtn.addEventListener('click', () => {
+        wgtNotePinned = !wgtNotePinned;
+        renderWidgetCatalog();
+      });
+      const noteArea = grid.querySelector('#wgtNoteArea');
+      if (noteArea) noteArea.addEventListener('input', () => {
+        wgtNoteBody = noteArea.value;
+        const words = wgtNoteBody.trim() ? wgtNoteBody.trim().split(/\s+/).length : 0;
+        const st = document.getElementById('wgtNoteStats');
+        if (st) st.textContent = `${words} kelime`;
+      });
+      grid.querySelectorAll('.wgt-cal-day').forEach((b) => b.addEventListener('click', () => {
+        wgtCalSelectedDay = Number(b.dataset.day);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-bill-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtBills[i].paid = !wgtBills[i].paid;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-tx-type').forEach((b) => b.addEventListener('click', () => {
+        wgtTxType = b.dataset.t;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-tx-cat').forEach((b) => b.addEventListener('click', () => {
+        wgtTxCat = b.dataset.c;
+        renderWidgetCatalog();
+      }));
+      const txForm = grid.querySelector('.wgt-tx-form');
+      if (txForm) txForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amt = Number(txForm.amt.value);
+        const title = txForm.title.value.trim();
+        if (!amt || !title) return;
+        wgtTxRecent.unshift({ type: wgtTxType, title, amount: amt, cat: wgtTxCat });
+        renderWidgetCatalog();
+      });
+      grid.querySelectorAll('.wgt-carry-move').forEach((b) => b.addEventListener('click', () => {
+        const removed = wgtCarryover.splice(Number(b.dataset.idx), 1);
+        if (removed[0]) showToast('Bugüne taşındı: ' + removed[0].title);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-focus-preset').forEach((b) => b.addEventListener('click', () => {
+        clearInterval(wgtFocusInterval);
+        wgtFocusRunning = false;
+        wgtFocusMin = Number(b.dataset.m);
+        wgtFocusSec = wgtFocusMin * 60;
+        renderWidgetCatalog();
+      }));
+      const fToggle = grid.querySelector('.wgt-focus-toggle');
+      if (fToggle) fToggle.addEventListener('click', () => {
+        if (wgtFocusRunning) {
+          clearInterval(wgtFocusInterval);
+          wgtFocusRunning = false;
+          renderWidgetCatalog();
+        } else {
+          wgtFocusRunning = true;
+          renderWidgetCatalog();
+          clearInterval(wgtFocusInterval);
+          wgtFocusInterval = setInterval(() => {
+            if (wgtFocusSec > 0) {
+              wgtFocusSec--;
+              const disp = document.getElementById('wgtTimerDisplay');
+              if (disp) disp.textContent = formatClock(wgtFocusSec);
+            } else {
+              clearInterval(wgtFocusInterval);
+              wgtFocusRunning = false;
+              wgtFocusDoneCount++;
+              wgtFocusSec = wgtFocusMin * 60;
+              showToast('Odak oturumu tamamlandı!');
+              renderWidgetCatalog();
+            }
+          }, 1000);
+        }
+      });
+      const fReset = grid.querySelector('.wgt-focus-reset');
+      if (fReset) fReset.addEventListener('click', () => {
+        clearInterval(wgtFocusInterval);
+        wgtFocusRunning = false;
+        wgtFocusSec = wgtFocusMin * 60;
+        renderWidgetCatalog();
+      });
+    }
+
+    document.getElementById('toggleContractBtn').addEventListener('click', (e) => {
+      wgtShowContracts = !wgtShowContracts;
+      e.currentTarget.textContent = '🗄 Veri Sözleşmesi: ' + (wgtShowContracts ? 'Açık' : 'Kapalı');
+      e.currentTarget.className = 'btn-pill ' + (wgtShowContracts ? 'btn-dark' : 'btn-white');
+      renderWidgetCatalog();
+    });
+    document.querySelectorAll('.wgt-preset-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      if (p === 'default') wgtState = JSON.parse(JSON.stringify(wgtDefaults));
+      if (p === 'compact4') wgtState.forEach((w) => { w.span = 4; w.density = 'compact'; });
+      if (p === 'half6') wgtState.forEach((w) => { w.span = 6; w.density = 'normal'; });
+      if (p === 'wide8') wgtState.forEach((w) => { w.span = 12; w.density = 'tall'; });
+      renderWidgetCatalog();
+    }));
+
+    renderWgtModuleFilters();
+
+    // Initial render
+    syncGlobalPct(62);
+  </script>
+</body>
+</html>

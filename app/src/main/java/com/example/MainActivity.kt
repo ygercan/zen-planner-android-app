@@ -1,0 +1,359 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.GroceryListId
+import com.example.model.TabId
+import com.example.ui.components.*
+import com.example.ui.screens.*
+import com.example.ui.theme.ZenPlannerTheme
+import com.example.ui.theme.ZenTheme
+import com.example.util.DateUtils
+import com.example.viewmodel.PlannerViewModel
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            ZenPlannerApp()
+        }
+    }
+}
+
+@Composable
+fun ZenPlannerApp(
+    viewModel: PlannerViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var settingsOpen by remember { mutableStateOf(false) }
+    var settingsOpenImport by remember { mutableStateOf(false) }
+    var moreHubOpen by remember { mutableStateOf(false) }
+    var quickAddOpen by remember { mutableStateOf(false) }
+    var activeLongPressItem by remember { mutableStateOf<LongPressItem?>(null) }
+
+    // Contextual screen state shared with QuickAddSheet
+    var calendarSelectedIso by remember { mutableStateOf(DateUtils.getTodayIso()) }
+    var activeGroceryList by remember { mutableStateOf(GroceryListId.WEEKLY) }
+    var financeMonthKey by remember { mutableStateOf(DateUtils.getMonthKey(DateUtils.getTodayIso())) }
+    var selectedNoteId by remember { mutableStateOf<String?>(null) }
+
+    fun shareText(subject: String, text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, subject))
+    }
+
+    fun showUndoSnackbar(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "Geri Al",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoLastDelete()
+            }
+        }
+    }
+
+    val enabledModules = uiState.planner.modules.filter { it.enabled }
+    val primaryModules = enabledModules.take(4)
+    val secondaryModules = enabledModules.drop(4)
+    val homeTab = primaryModules.firstOrNull()?.id ?: TabId.TODAY
+    val isSecondaryActive = secondaryModules.any { it.id == uiState.activeTab }
+    val activeModuleLabel = uiState.planner.modules.firstOrNull { it.id == uiState.activeTab }?.label
+        ?: uiState.activeTab.defaultLabel
+
+    BackHandler(
+        enabled = quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+    ) {
+        when {
+            quickAddOpen -> quickAddOpen = false
+            moreHubOpen -> moreHubOpen = false
+            settingsOpen -> settingsOpen = false
+            activeLongPressItem != null -> activeLongPressItem = null
+            uiState.activeTab != homeTab -> viewModel.setActiveTab(homeTab)
+        }
+    }
+
+    ZenPlannerTheme(themeMode = uiState.planner.themeMode) {
+        val colors = ZenTheme.colors
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 1. Blurred Pastel Aurora Ambient Backdrop
+            PastelAmbientBackdrop(activeTab = uiState.activeTab)
+
+            // 2. Main Transparent Scaffold with Mobile Top Bar & Module Content
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    MobileTopBar(
+                        activeTab = uiState.activeTab,
+                        activeLabel = activeModuleLabel,
+                        isSecondaryModule = isSecondaryActive,
+                        selectedDateIso = uiState.selectedDateIso,
+                        themeMode = uiState.planner.themeMode,
+                        onBackToToday = { viewModel.setActiveTab(homeTab) },
+                        onCycleTheme = { viewModel.cycleThemeMode() },
+                        onOpenSettings = {
+                            settingsOpenImport = false
+                            settingsOpen = true
+                        },
+                        onExportBackup = {
+                            shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                        },
+                        onImportBackup = {
+                            settingsOpenImport = true
+                            settingsOpen = true
+                        },
+                        onResetDemo = { viewModel.resetDemo() },
+                        onClearAll = { viewModel.clearAllData() }
+                    )
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 720.dp)
+                    ) {
+                        Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
+                            when (tab) {
+                                TabId.TODAY -> TodayScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    onNavigate = { viewModel.setActiveTab(it) },
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.WORK -> WorkScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.CALENDAR -> CalendarScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    selectedIso = calendarSelectedIso,
+                                    onSelectDateIso = { calendarSelectedIso = it },
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.GROCERIES -> GroceriesScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    activeList = activeGroceryList,
+                                    onSelectList = { activeGroceryList = it },
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.SELFCARE -> SelfCareScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.FITNESS -> FitnessScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.HABITS -> HabitsScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                                TabId.NOTES -> NotesScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    selectedNoteId = selectedNoteId,
+                                    onSelectNoteId = { selectedNoteId = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onCreateNote = {
+                                        val id = viewModel.createNote()
+                                        selectedNoteId = id
+                                    }
+                                )
+                                TabId.FINANCE -> FinanceScreen(
+                                    uiState = uiState,
+                                    viewModel = viewModel,
+                                    selectedMonthKey = financeMonthKey,
+                                    onChangeMonthKey = { financeMonthKey = it },
+                                    onLongPress = { activeLongPressItem = it },
+                                    onDeletedWithUndo = ::showUndoSnackbar,
+                                    onQuickAdd = { quickAddOpen = true }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Undo Snackbar Floating Above Dock & FAB
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 148.dp, start = 16.dp, end = 16.dp)
+            ) { data ->
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.pillActiveBg,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    shadowElevation = 10.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = data.visuals.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.pillActiveText
+                        )
+                        data.visuals.actionLabel?.let { label ->
+                            TextButton(
+                                onClick = { data.performAction() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.pastelSage
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Context-Aware Floating Action Button
+            ZenContextFab(
+                activeTab = uiState.activeTab,
+                onClick = {
+                    if (uiState.activeTab == TabId.NOTES) {
+                        val id = viewModel.createNote()
+                        selectedNoteId = id
+                    } else {
+                        quickAddOpen = true
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 18.dp, bottom = 84.dp)
+            )
+
+            // 5. Floating Frosted Bottom Navigation Bar (4 Primary + Diğer)
+            FloatingFrostedBottomBar(
+                primaryModules = primaryModules,
+                activeTab = uiState.activeTab,
+                hasSecondaryModules = secondaryModules.isNotEmpty(),
+                isSecondaryActive = isSecondaryActive,
+                onSelectTab = { viewModel.setActiveTab(it) },
+                onOpenMore = { moreHubOpen = true },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+
+            // 6. Modal Bottom Sheets
+            if (moreHubOpen) {
+                ModulesHubSheet(
+                    uiState = uiState,
+                    secondaryModules = secondaryModules,
+                    activeTab = uiState.activeTab,
+                    onSelectModule = { viewModel.setActiveTab(it) },
+                    onOpenSettings = {
+                        settingsOpenImport = false
+                        settingsOpen = true
+                    },
+                    onDismiss = { moreHubOpen = false }
+                )
+            }
+
+            if (quickAddOpen) {
+                QuickAddSheet(
+                    activeTab = uiState.activeTab,
+                    selectedDateIso = uiState.selectedDateIso,
+                    calendarDateIso = calendarSelectedIso,
+                    activeGroceryList = activeGroceryList,
+                    financeMonthKey = financeMonthKey,
+                    viewModel = viewModel,
+                    onNoteCreated = { id ->
+                        selectedNoteId = id
+                        viewModel.setActiveTab(TabId.NOTES)
+                    },
+                    onDismiss = { quickAddOpen = false }
+                )
+            }
+
+            activeLongPressItem?.let { item ->
+                ItemActionSheet(
+                    item = item,
+                    viewModel = viewModel,
+                    onDeletedWithUndo = ::showUndoSnackbar,
+                    onDismiss = { activeLongPressItem = null }
+                )
+            }
+
+            if (settingsOpen) {
+                SettingsSheet(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    initialImportExpanded = settingsOpenImport,
+                    onDismiss = { settingsOpen = false },
+                    onExportJson = {
+                        shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                    }
+                )
+            }
+        }
+    }
+}

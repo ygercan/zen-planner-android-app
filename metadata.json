@@ -1,0 +1,6 @@
+{
+  "name": "Zen Planner",
+  "description": "Kişisel yaşam merkezi: günlük odak, iş görevleri, takvim, alışveriş, kişisel bakım, spor, alışkanlıklar, notlar ve finans tek sakin ekranda.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

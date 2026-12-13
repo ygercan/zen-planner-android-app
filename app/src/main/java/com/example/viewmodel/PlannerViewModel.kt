@@ -1,0 +1,631 @@
+package com.example.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.PlannerRepository
+import com.example.data.SeedData
+import com.example.model.*
+import com.example.util.CurrencyUtils
+import com.example.util.DateUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.roundToInt
+
+data class PlannerUiState(
+    val planner: PlannerState = SeedData.createSeedData(),
+    val activeTab: TabId = TabId.TODAY,
+    val selectedDateIso: String = DateUtils.getTodayIso(),
+    val weekDays: List<WeekDayInfo> = DateUtils.getWeekDays(DateUtils.getTodayIso()),
+    val dayMetrics: List<PlannerMetrics> = emptyList(),
+    val metrics: PlannerMetrics = PlannerMetrics(),
+    val currentDayLog: DayLog = DayLog()
+)
+
+class PlannerViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = PlannerRepository(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(buildUiState(repository.loadState(), TabId.TODAY, DateUtils.getTodayIso()))
+    val uiState: StateFlow<PlannerUiState> = _uiState.asStateFlow()
+
+    private var lastUndoSnapshot: PlannerState? = null
+
+    private fun uid(prefix: String): String = "$prefix-${UUID.randomUUID().toString().take(8)}"
+
+    private fun buildUiState(
+        state: PlannerState,
+        activeTab: TabId,
+        selectedDateIso: String
+    ): PlannerUiState {
+        val normalizedModules = repository.normalizeModules(state.modules)
+        val cleanState = state.copy(modules = normalizedModules)
+        val resolvedTab = if (normalizedModules.any { it.id == activeTab && it.enabled }) {
+            activeTab
+        } else {
+            normalizedModules.firstOrNull { it.enabled }?.id ?: TabId.TODAY
+        }
+        val weekDays = DateUtils.getWeekDays(selectedDateIso)
+        val dayIdx = DateUtils.getDayOfWeekIndex(selectedDateIso)
+        val dayMetrics = weekDays.mapIndexed { idx, info -> computeDayMetrics(cleanState, info.iso, idx) }
+        val metrics = dayMetrics.getOrElse(dayIdx) { PlannerMetrics() }
+        val currentDayLog = getDayLog(cleanState, selectedDateIso)
+        return PlannerUiState(
+            planner = cleanState,
+            activeTab = resolvedTab,
+            selectedDateIso = selectedDateIso,
+            weekDays = weekDays,
+            dayMetrics = dayMetrics,
+            metrics = metrics,
+            currentDayLog = currentDayLog
+        )
+    }
+
+    private fun getDayLog(state: PlannerState, iso: String): DayLog {
+        return state.dayLogs[iso] ?: DayLog()
+    }
+
+    private fun calcPct(done: Int, total: Int): Int {
+        if (total <= 0) return 0
+        return ((done.toDouble() / total.toDouble()) * 100.0).roundToInt()
+    }
+
+    private fun computeDayMetrics(state: PlannerState, iso: String, dayIdx: Int): PlannerMetrics {
+        val log = getDayLog(state, iso)
+        val dayTasks = state.tasks.filter { !it.carryover && it.dueDate == iso }
+        val workTasks = dayTasks.filter { it.category == TaskCategory.WORK }
+        val privateTasks = dayTasks.filter { it.category == TaskCategory.PRIVATE }
+
+        val workPct = calcPct(workTasks.count { it.done }, workTasks.size)
+        val privatePct = calcPct(privateTasks.count { it.done }, privateTasks.size)
+        val selfCarePct = calcPct(
+            state.routineSteps.count { log.doneRoutineIds.contains(it.id) },
+            state.routineSteps.size
+        )
+        val doneWorkouts = state.workouts.count { it.done }
+        val fitnessPct = minOf(100, calcPct(doneWorkouts, state.weeklyWorkoutGoal))
+        val schedulePct = calcPct(
+            state.schedule.count { log.doneScheduleIds.contains(it.id) },
+            state.schedule.size
+        )
+        val waterPct = minOf(100, calcPct(log.waterGlasses, state.waterGoal))
+        val trackerPct = calcPct(
+            state.trackerChecks.count { log.doneTrackerIds.contains(it.id) },
+            state.trackerChecks.size
+        )
+        val habitsPct = calcPct(
+            state.habits.count { it.days.getOrNull(dayIdx) == true },
+            state.habits.size
+        )
+
+        val parts = mutableListOf(
+            selfCarePct to 0.2,
+            schedulePct to 0.2,
+            habitsPct to 0.15,
+            ((waterPct + trackerPct) / 2) to 0.15
+        )
+        if (workTasks.isNotEmpty()) parts.add(workPct to 0.25)
+        if (privateTasks.isNotEmpty()) parts.add(privatePct to 0.2)
+
+        val totalW = parts.sumOf { it.second }
+        val dailyPct = if (totalW > 0.0) {
+            (parts.sumOf { it.first * it.second } / totalW).roundToInt()
+        } else 0
+
+        return PlannerMetrics(workPct, privatePct, selfCarePct, fitnessPct, dailyPct)
+    }
+
+    private fun mutate(
+        newTab: TabId? = null,
+        newDateIso: String? = null,
+        saveUndoSnapshot: Boolean = false,
+        transform: (PlannerState) -> PlannerState
+    ) {
+        _uiState.update { current ->
+            if (saveUndoSnapshot) {
+                lastUndoSnapshot = current.planner
+            }
+            val updatedState = transform(current.planner)
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.saveState(updatedState)
+            }
+            buildUiState(
+                state = updatedState,
+                activeTab = newTab ?: current.activeTab,
+                selectedDateIso = newDateIso ?: current.selectedDateIso
+            )
+        }
+    }
+
+    fun undoLastDelete(): Boolean {
+        val snapshot = lastUndoSnapshot ?: return false
+        lastUndoSnapshot = null
+        mutate { snapshot }
+        return true
+    }
+
+    private fun mutateCurrentDayLog(transform: (DayLog) -> DayLog) {
+        val iso = _uiState.value.selectedDateIso
+        mutate { state ->
+            val current = getDayLog(state, iso)
+            val next = transform(current)
+            state.copy(dayLogs = state.dayLogs + (iso to next))
+        }
+    }
+
+    // Navigation & Date
+    fun setActiveTab(tab: TabId) {
+        _uiState.update { buildUiState(it.planner, tab, it.selectedDateIso) }
+    }
+
+    fun setSelectedDateIso(iso: String) {
+        mutate(newDateIso = iso) { it.copy(selectedDayIndex = DateUtils.getDayOfWeekIndex(iso)) }
+    }
+
+    fun goToToday() {
+        val today = DateUtils.getTodayIso()
+        mutate(newDateIso = today) { it.copy(selectedDayIndex = DateUtils.getDayOfWeekIndex(today)) }
+    }
+
+    fun shiftDay(deltaDays: Int) {
+        val nextIso = DateUtils.addDays(_uiState.value.selectedDateIso, deltaDays)
+        setSelectedDateIso(nextIso)
+    }
+
+    fun shiftWeek(deltaWeeks: Int) {
+        val nextIso = DateUtils.addDays(_uiState.value.selectedDateIso, deltaWeeks * 7)
+        setSelectedDateIso(nextIso)
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        mutate { it.copy(themeMode = mode) }
+    }
+
+    fun cycleThemeMode() {
+        val next = when (_uiState.value.planner.themeMode) {
+            ThemeMode.SYSTEM -> ThemeMode.LIGHT
+            ThemeMode.LIGHT -> ThemeMode.DARK
+            ThemeMode.DARK -> ThemeMode.SYSTEM
+        }
+        setThemeMode(next)
+    }
+
+    // Tasks
+    fun toggleTask(id: String) {
+        mutate { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = !it.done) else it }) }
+    }
+
+    fun addTask(title: String, category: TaskCategory, priority: TaskPriority = TaskPriority.MEDIUM, dueDate: String = _uiState.value.selectedDateIso) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            s.copy(tasks = listOf(Task(uid("t"), clean, category, priority, false, dueDate)) + s.tasks)
+        }
+    }
+
+    fun updateTask(id: String, title: String? = null, priority: TaskPriority? = null, dueDate: String? = null) {
+        mutate { s ->
+            s.copy(tasks = s.tasks.map {
+                if (it.id == id) it.copy(
+                    title = title?.trim()?.takeIf { t -> t.isNotEmpty() } ?: it.title,
+                    priority = priority ?: it.priority,
+                    dueDate = dueDate ?: it.dueDate
+                ) else it
+            })
+        }
+    }
+
+    fun deleteTask(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(tasks = s.tasks.filterNot { it.id == id }) }
+    }
+
+    fun cycleTaskPriority(id: String) {
+        mutate { s ->
+            s.copy(tasks = s.tasks.map {
+                if (it.id == id) {
+                    val nextPriority = when (it.priority) {
+                        TaskPriority.LOW -> TaskPriority.MEDIUM
+                        TaskPriority.MEDIUM -> TaskPriority.HIGH
+                        TaskPriority.HIGH -> TaskPriority.LOW
+                    }
+                    it.copy(priority = nextPriority)
+                } else it
+            })
+        }
+    }
+
+    fun moveCarryoverToToday(id: String) {
+        val today = DateUtils.getTodayIso()
+        mutate { s ->
+            s.copy(tasks = s.tasks.map {
+                if (it.id == id) it.copy(carryover = false, dueDate = today) else it
+            })
+        }
+    }
+
+    // Schedule
+    fun toggleSchedule(id: String) {
+        mutateCurrentDayLog { log ->
+            val next = if (log.doneScheduleIds.contains(id)) log.doneScheduleIds - id else log.doneScheduleIds + id
+            log.copy(doneScheduleIds = next)
+        }
+    }
+
+    fun addSchedule(time: String, title: String, duration: String = "45 dk") {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            val list = (s.schedule + ScheduleBlock(uid("s"), time, clean, duration)).sortedBy { it.time }
+            s.copy(schedule = list)
+        }
+    }
+
+    fun updateSchedule(id: String, time: String, title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            val list = s.schedule.map { if (it.id == id) it.copy(time = time, title = clean) else it }.sortedBy { it.time }
+            s.copy(schedule = list)
+        }
+    }
+
+    fun deleteSchedule(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(schedule = s.schedule.filterNot { it.id == id }) }
+    }
+
+    // Trackers, Water & Mood
+    fun toggleTrackerCheck(id: String) {
+        mutateCurrentDayLog { log ->
+            val next = if (log.doneTrackerIds.contains(id)) log.doneTrackerIds - id else log.doneTrackerIds + id
+            log.copy(doneTrackerIds = next)
+        }
+    }
+
+    fun addTrackerCheck(label: String) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
+        mutate { s -> s.copy(trackerChecks = s.trackerChecks + TrackerCheck(uid("tr"), clean)) }
+    }
+
+    fun updateTrackerCheck(id: String, label: String) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
+        mutate { s -> s.copy(trackerChecks = s.trackerChecks.map { if (it.id == id) it.copy(label = clean) else it }) }
+    }
+
+    fun deleteTrackerCheck(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(trackerChecks = s.trackerChecks.filterNot { it.id == id }) }
+    }
+
+    fun changeWater(delta: Int) {
+        mutateCurrentDayLog { log ->
+            log.copy(waterGlasses = (log.waterGlasses + delta).coerceIn(0, 16))
+        }
+    }
+
+    fun setMood(mood: MoodLevel) {
+        mutateCurrentDayLog { log -> log.copy(mood = mood) }
+    }
+
+    // Calendar Events
+    fun addEvent(date: String, title: String, category: EventCategory) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            val list = (s.events + CalendarEvent(uid("e"), date, clean, category, true)).sortedBy { it.date }
+            s.copy(events = list)
+        }
+    }
+
+    fun updateEvent(id: String, title: String, category: EventCategory, date: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            val list = s.events.map {
+                if (it.id == id) it.copy(title = clean, category = category, date = date) else it
+            }.sortedBy { it.date }
+            s.copy(events = list)
+        }
+    }
+
+    fun deleteEvent(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(events = s.events.filterNot { it.id == id }) }
+    }
+
+    // Groceries
+    fun toggleGrocery(id: String) {
+        mutate { s -> s.copy(groceries = s.groceries.map { if (it.id == id) it.copy(done = !it.done) else it }) }
+    }
+
+    fun addGrocery(listId: GroceryListId, name: String, category: GroceryCategory) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            s.copy(groceries = listOf(GroceryItem(uid("g"), listId, clean, category, false)) + s.groceries)
+        }
+    }
+
+    fun updateGrocery(id: String, name: String, category: GroceryCategory) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            s.copy(groceries = s.groceries.map { if (it.id == id) it.copy(name = clean, category = category) else it })
+        }
+    }
+
+    fun deleteGrocery(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(groceries = s.groceries.filterNot { it.id == id }) }
+    }
+
+    // Self Care Routine
+    fun toggleRoutineStep(id: String) {
+        val iso = _uiState.value.selectedDateIso
+        val isToday = iso == DateUtils.getTodayIso()
+        mutate { s ->
+            val curr = getDayLog(s, iso)
+            val exists = curr.doneRoutineIds.contains(id)
+            val nextIds = if (exists) curr.doneRoutineIds - id else curr.doneRoutineIds + id
+            s.copy(
+                routineSteps = if (isToday) {
+                    s.routineSteps.map { if (it.id == id) it.copy(done = !exists) else it }
+                } else s.routineSteps,
+                dayLogs = s.dayLogs + (iso to curr.copy(doneRoutineIds = nextIds))
+            )
+        }
+    }
+
+    fun addRoutineStep(period: RoutinePeriod, name: String, tag: RoutineTag, productNote: String?) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val note = productNote?.trim()?.takeIf { it.isNotEmpty() }
+        mutate { s ->
+            s.copy(routineSteps = s.routineSteps + RoutineStep(uid("r"), period, clean, tag, false, note))
+        }
+    }
+
+    fun updateRoutineStep(id: String, name: String, tag: RoutineTag, productNote: String?) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val note = productNote?.trim()?.takeIf { it.isNotEmpty() }
+        mutate { s ->
+            s.copy(routineSteps = s.routineSteps.map {
+                if (it.id == id) it.copy(name = clean, tag = tag, productNote = note) else it
+            })
+        }
+    }
+
+    fun deleteRoutineStep(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(routineSteps = s.routineSteps.filterNot { it.id == id }) }
+    }
+
+    // Fitness
+    fun toggleWorkout(id: String) {
+        mutate { s -> s.copy(workouts = s.workouts.map { if (it.id == id) it.copy(done = !it.done) else it }) }
+    }
+
+    fun addWorkout(activity: String, type: WorkoutType, durationMin: Int) {
+        val clean = activity.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            s.copy(
+                workouts = listOf(
+                    WorkoutEntry(uid("w"), DateUtils.getTodayIso(), clean, type, durationMin.coerceIn(5, 240), true)
+                ) + s.workouts
+            )
+        }
+    }
+
+    fun updateWorkout(id: String, activity: String, type: WorkoutType, durationMin: Int) {
+        val clean = activity.trim()
+        if (clean.isEmpty()) return
+        mutate { s ->
+            s.copy(workouts = s.workouts.map {
+                if (it.id == id) it.copy(activity = clean, type = type, durationMin = durationMin.coerceIn(5, 240)) else it
+            })
+        }
+    }
+
+    fun deleteWorkout(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(workouts = s.workouts.filterNot { it.id == id }) }
+    }
+
+    // Habits
+    fun toggleHabitDay(habitId: String, dayIdx: Int) {
+        mutate { s ->
+            s.copy(habits = s.habits.map { h ->
+                if (h.id == habitId) {
+                    h.copy(days = h.days.mapIndexed { idx, v -> if (idx == dayIdx) !v else v })
+                } else h
+            })
+        }
+    }
+
+    fun addHabit(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        mutate { s -> s.copy(habits = s.habits + HabitItem(uid("h"), clean, List(7) { false })) }
+    }
+
+    fun updateHabit(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        mutate { s -> s.copy(habits = s.habits.map { if (it.id == id) it.copy(name = clean) else it }) }
+    }
+
+    fun deleteHabit(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(habits = s.habits.filterNot { it.id == id }) }
+    }
+
+    // Notes
+    fun createNote(): String {
+        val id = uid("n")
+        mutate { s ->
+            s.copy(notes = listOf(NotePage(id, "Başlıksız Not", "", NoteFontFamily.SANS, "Az önce")) + s.notes)
+        }
+        return id
+    }
+
+    fun updateNote(id: String, title: String? = null, content: String? = null, fontFamily: NoteFontFamily? = null) {
+        mutate { s ->
+            s.copy(notes = s.notes.map {
+                if (it.id == id) it.copy(
+                    title = title ?: it.title,
+                    content = content ?: it.content,
+                    fontFamily = fontFamily ?: it.fontFamily,
+                    updatedAt = "Az önce"
+                ) else it
+            })
+        }
+    }
+
+    fun deleteNote(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(notes = s.notes.filterNot { it.id == id }) }
+    }
+
+    // Finance
+    fun addExpense(title: String, amount: Double, category: ExpenseCategory, date: String) {
+        val clean = title.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s -> s.copy(expenses = listOf(ExpenseItem(uid("ex"), date, clean, category, amt)) + s.expenses) }
+    }
+
+    fun updateExpense(id: String, title: String, amount: Double, category: ExpenseCategory) {
+        val clean = title.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s ->
+            s.copy(expenses = s.expenses.map {
+                if (it.id == id) it.copy(title = clean, amount = amt, category = category) else it
+            })
+        }
+    }
+
+    fun deleteExpense(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(expenses = s.expenses.filterNot { it.id == id }) }
+    }
+
+    fun addIncome(title: String, amount: Double, category: IncomeCategory, date: String) {
+        val clean = title.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s -> s.copy(incomes = listOf(IncomeItem(uid("inc"), date, clean, category, amt)) + s.incomes) }
+    }
+
+    fun updateIncome(id: String, title: String, amount: Double, category: IncomeCategory) {
+        val clean = title.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s ->
+            s.copy(incomes = s.incomes.map {
+                if (it.id == id) it.copy(title = clean, amount = amt, category = category) else it
+            })
+        }
+    }
+
+    fun deleteIncome(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(incomes = s.incomes.filterNot { it.id == id }) }
+    }
+
+    fun toggleBill(id: String) {
+        mutate { s -> s.copy(bills = s.bills.map { if (it.id == id) it.copy(paid = !it.paid) else it }) }
+    }
+
+    fun addBill(name: String, amount: Double, dueDay: Int) {
+        val clean = name.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s -> s.copy(bills = s.bills + BillItem(uid("b"), clean, amt, dueDay.coerceIn(1, 31), false)) }
+    }
+
+    fun updateBill(id: String, name: String, amount: Double, dueDay: Int) {
+        val clean = name.trim()
+        val amt = CurrencyUtils.roundCurrency(amount)
+        if (clean.isEmpty() || amt <= 0.0) return
+        mutate { s ->
+            s.copy(bills = s.bills.map {
+                if (it.id == id) it.copy(name = clean, amount = amt, dueDay = dueDay.coerceIn(1, 31)) else it
+            })
+        }
+    }
+
+    fun deleteBill(id: String) {
+        mutate(saveUndoSnapshot = true) { s -> s.copy(bills = s.bills.filterNot { it.id == id }) }
+    }
+
+    fun setFinanceTargets(monthlyBudget: Double, monthlyIncome: Double) {
+        mutate { s ->
+            s.copy(
+                monthlyBudget = maxOf(0.0, CurrencyUtils.roundCurrency(monthlyBudget)),
+                monthlyIncome = maxOf(0.0, CurrencyUtils.roundCurrency(monthlyIncome))
+            )
+        }
+    }
+
+    // Modules, Goals & Settings
+    fun toggleModuleEnabled(id: TabId) {
+        mutate { s ->
+            val list = repository.normalizeModules(s.modules)
+            val target = list.firstOrNull { it.id == id } ?: return@mutate s
+            if (target.enabled && list.count { it.enabled } <= 1) return@mutate s
+            s.copy(modules = list.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
+        }
+    }
+
+    fun moveModule(id: TabId, up: Boolean) {
+        mutate { s ->
+            val list = repository.normalizeModules(s.modules).toMutableList()
+            val idx = list.indexOfFirst { it.id == id }
+            if (idx == -1) return@mutate s
+            val swapIdx = if (up) idx - 1 else idx + 1
+            if (swapIdx !in list.indices) return@mutate s
+            val tmp = list[idx]
+            list[idx] = list[swapIdx]
+            list[swapIdx] = tmp
+            s.copy(modules = list)
+        }
+    }
+
+    fun setGoals(waterGoal: Int, weeklyWorkoutGoal: Int) {
+        mutate { s ->
+            s.copy(
+                waterGoal = waterGoal.coerceIn(1, 16),
+                weeklyWorkoutGoal = weeklyWorkoutGoal.coerceIn(1, 14)
+            )
+        }
+    }
+
+    fun toggleFinanceCardOnToday() {
+        mutate { s -> s.copy(showFinanceCardOnToday = !s.showFinanceCardOnToday) }
+    }
+
+    fun exportJsonString(): String = repository.exportJson(_uiState.value.planner)
+
+    fun importJsonString(raw: String): Boolean {
+        val parsed = repository.importJson(raw) ?: return false
+        mutate(newDateIso = DateUtils.getTodayIso()) { parsed }
+        return true
+    }
+
+    fun resetDemo() {
+        val fresh = SeedData.createSeedData()
+        mutate(newTab = TabId.TODAY, newDateIso = DateUtils.getTodayIso()) { fresh }
+    }
+
+    fun clearAllData() {
+        val empty = SeedData.createEmptyState()
+        mutate(newDateIso = DateUtils.getTodayIso()) { prev ->
+            empty.copy(
+                themeMode = prev.themeMode,
+                modules = prev.modules,
+                waterGoal = prev.waterGoal,
+                weeklyWorkoutGoal = prev.weeklyWorkoutGoal,
+                showFinanceCardOnToday = prev.showFinanceCardOnToday
+            )
+        }
+    }
+}

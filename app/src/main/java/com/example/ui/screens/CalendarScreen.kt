@@ -1,0 +1,323 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.model.CalendarEvent
+import com.example.model.EventCategory
+import com.example.ui.components.*
+import com.example.ui.theme.ZenTheme
+import com.example.util.DateUtils
+import com.example.viewmodel.PlannerUiState
+import com.example.viewmodel.PlannerViewModel
+import java.util.Calendar
+
+@Composable
+fun CalendarScreen(
+    uiState: PlannerUiState,
+    viewModel: PlannerViewModel,
+    selectedIso: String,
+    onSelectDateIso: (String) -> Unit,
+    onLongPress: (LongPressItem) -> Unit,
+    onDeletedWithUndo: (String) -> Unit,
+    onQuickAdd: () -> Unit
+) {
+    val colors = ZenTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val todayIso = DateUtils.getTodayIso()
+
+    val initCal = DateUtils.parseIsoCalendar(selectedIso)
+    var viewYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
+    var viewMonth by remember { mutableIntStateOf(initCal.get(Calendar.MONTH)) }
+
+    fun shiftMonth(delta: Int) {
+        val c = Calendar.getInstance().apply {
+            set(viewYear, viewMonth, 1)
+            add(Calendar.MONTH, delta)
+        }
+        viewYear = c.get(Calendar.YEAR)
+        viewMonth = c.get(Calendar.MONTH)
+    }
+
+    val monthKey = String.format("%04d-%02d", viewYear, viewMonth + 1)
+    val selectedDayEvents = uiState.planner.events.filter { it.date == selectedIso }
+    val monthEvents = uiState.planner.events.filter { it.date.startsWith(monthKey) }
+
+    fun categoryColor(cat: EventCategory): Color = when (cat) {
+        EventCategory.WORK -> colors.accentWork
+        EventCategory.PRIVATE -> colors.accentPrivate
+        EventCategory.FITNESS -> colors.accentFitness
+        EventCategory.SELFCARE -> colors.accentSelfCare
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("calendar_screen"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Swipeable Monthly Calendar Grid Card
+        item(key = "calendar_grid_card") {
+            SwipeDateContainer(
+                targetState = monthKey,
+                onSwipePrevious = { shiftMonth(-1) },
+                onSwipeNext = { shiftMonth(1) }
+            ) { activeKey ->
+                val parts = activeKey.split("-")
+                val y = parts.getOrNull(0)?.toIntOrNull() ?: viewYear
+                val m = (parts.getOrNull(1)?.toIntOrNull() ?: (viewMonth + 1)) - 1
+                val gridCells = DateUtils.getMonthGrid(y, m)
+                val gridEvents = uiState.planner.events.filter { it.date.startsWith(activeKey) }
+                val eventsByDate = gridEvents.groupBy { it.date }
+
+                ZenCard(accentGlow = colors.accentWater, showDotGrid = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            shiftMonth(-1)
+                        }) {
+                            Icon(Icons.Filled.ChevronLeft, "Önceki ay", tint = colors.inkPrimary)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = DateUtils.formatMonthYearTitle(y, m),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = "← Ay değiştirmek için kaydır →",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                        }
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            shiftMonth(1)
+                        }) {
+                            Icon(Icons.Filled.ChevronRight, "Sonraki ay", tint = colors.inkPrimary)
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        DateUtils.DAY_NAMES_SHORT.forEach { d ->
+                            Text(
+                                text = d,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    gridCells.chunked(7).forEach { weekRow ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            weekRow.forEach { cellIso ->
+                                if (cellIso == null) {
+                                    Spacer(Modifier.weight(1f).height(44.dp))
+                                } else {
+                                    val dayNum = cellIso.takeLast(2).toIntOrNull()?.toString() ?: ""
+                                    val isSelected = cellIso == selectedIso
+                                    val isToday = cellIso == todayIso
+                                    val dayEvs = eventsByDate[cellIso].orEmpty()
+                                    val cellBg = when {
+                                        isSelected -> colors.pillActiveBg
+                                        isToday -> colors.pastelSky
+                                        else -> Color.Transparent
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(cellBg)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSelectDateIso(cellIso)
+                                            },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = dayNum,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) colors.pillActiveText else colors.inkPrimary
+                                        )
+                                        if (dayEvs.isNotEmpty()) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                dayEvs.take(3).forEach { ev ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(5.dp)
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                if (isSelected) colors.pillActiveText else categoryColor(ev.category)
+                                                            )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                    }
+                }
+            }
+        }
+
+        // Selected Day Events
+        item(key = "selected_day_events") {
+            ZenCard(accentGlow = colors.accentSelfCare) {
+                SectionHeaderRow(
+                    title = DateUtils.formatTurkishLongDate(selectedIso),
+                    badgeText = "${selectedDayEvents.size} etkinlik",
+                    accent = colors.accentWater,
+                    softAccent = colors.pastelSky
+                )
+                Spacer(Modifier.height(10.dp))
+                if (selectedDayEvents.isEmpty()) {
+                    ZenEmptyState(
+                        icon = Icons.Outlined.Event,
+                        title = "Bu gün için etkinlik yok",
+                        subtitle = "+ butonuna dokunarak bu tarihe etkinlik ekle",
+                        accentColor = colors.accentWater,
+                        actionLabel = "Etkinlik Ekle",
+                        onAction = onQuickAdd
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedDayEvents.forEach { ev ->
+                            SwipeableEventRow(
+                                event = ev,
+                                accent = categoryColor(ev.category),
+                                onDelete = {
+                                    viewModel.deleteEvent(ev.id)
+                                    onDeletedWithUndo("Etkinlik silindi")
+                                },
+                                onLongClick = { onLongPress(LongPressItem.EventItem(ev)) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Month Highlights
+        if (monthEvents.isNotEmpty()) {
+            item(key = "month_events_list") {
+                ZenCard(accentGlow = colors.accentWork) {
+                    SectionHeaderRow(
+                        title = "Bu Aydaki Etkinlikler",
+                        badgeText = "${monthEvents.size}",
+                        accent = colors.accentWork,
+                        softAccent = colors.pastelSage
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        monthEvents.forEach { ev ->
+                            SwipeableEventRow(
+                                event = ev,
+                                accent = categoryColor(ev.category),
+                                showDate = true,
+                                onDelete = {
+                                    viewModel.deleteEvent(ev.id)
+                                    onDeletedWithUndo("Etkinlik silindi")
+                                },
+                                onLongClick = { onLongPress(LongPressItem.EventItem(ev)) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeableEventRow(
+    event: CalendarEvent,
+    accent: Color,
+    showDate: Boolean = false,
+    onDelete: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val colors = ZenTheme.colors
+    ZenSwipeRow(
+        itemKey = "ev_${event.id}_$showDate",
+        onSwipeDelete = onDelete,
+        onLongClick = onLongClick
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.surfaceSoft.copy(alpha = 0.85f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(28.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colors.inkPrimary
+                )
+                Text(
+                    text = if (showDate) "${DateUtils.formatTurkishLongDate(event.date)} • ${event.category.label}" else event.category.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted
+                )
+            }
+            Surface(shape = CircleShape, color = accent.copy(alpha = 0.14f)) {
+                Text(
+                    text = event.category.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
