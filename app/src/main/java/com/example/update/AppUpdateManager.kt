@@ -1,7 +1,11 @@
 package com.example.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -12,10 +16,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import java.util.Locale
 
 data class ReleaseInfo(
@@ -42,7 +48,14 @@ sealed interface UpdateState {
     ) : UpdateState
     data class ReadyToInstall(val release: ReleaseInfo, val apkFile: File) : UpdateState
     data class NeedsInstallPermission(val release: ReleaseInfo, val apkFile: File) : UpdateState
-    data class Error(val message: String) : UpdateState
+    data class Error(val message: String, val release: ReleaseInfo? = null) : UpdateState
+}
+
+sealed interface ApkPrecheckResult {
+    data object Ok : ApkPrecheckResult
+    data class SignatureMismatch(val installedShort: String, val apkShort: String) : ApkPrecheckResult
+    data class VersionDowngrade(val installedCode: Long, val apkCode: Long) : ApkPrecheckResult
+    data class PackageMismatch(val apkPackage: String) : ApkPrecheckResult
 }
 
 enum class InstallLaunchResult {
@@ -399,11 +412,136 @@ object AppUpdateManager {
         }
     }
 
-    fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult {
-        if (!apkFile.exists()) return InstallLaunchResult.FAILED
-        if (!canRequestPackageInstalls(context)) {
-            return InstallLaunchResult.NEEDS_PERMISSION
+    private fun extractSigningSha256(pkgInfo: PackageInfo?): String? {
+        if (pkgInfo == null) return null
+        val certBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = pkgInfo.signingInfo
+            val signer = signingInfo?.apkContentsSigners?.firstOrNull()
+                ?: signingInfo?.signingCertificateHistory?.firstOrNull()
+            signer?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            pkgInfo.signatures?.firstOrNull()?.toByteArray()
         }
+        val fallbackBytes = certBytes ?: run {
+            @Suppress("DEPRECATION")
+            pkgInfo.signatures?.firstOrNull()?.toByteArray()
+        } ?: return null
+
+        val digest = MessageDigest.getInstance("SHA-256").digest(fallbackBytes)
+        return digest.joinToString("") { "%02X".format(it) }
+    }
+
+    private fun extractVersionCode(pkgInfo: PackageInfo): Long {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            pkgInfo.versionCode.toLong()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun verifyDownloadedApk(context: Context, apkFile: File): ApkPrecheckResult {
+        if (!apkFile.exists()) return ApkPrecheckResult.Ok
+        return try {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val installedInfo = pm.getPackageInfo(context.packageName, flags)
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                ?: return ApkPrecheckResult.Ok
+
+            if (archiveInfo.packageName != context.packageName) {
+                return ApkPrecheckResult.PackageMismatch(archiveInfo.packageName.orEmpty())
+            }
+
+            val installedCode = extractVersionCode(installedInfo)
+            val apkCode = extractVersionCode(archiveInfo)
+            if (apkCode < installedCode) {
+                return ApkPrecheckResult.VersionDowngrade(installedCode, apkCode)
+            }
+
+            val installedFp = extractSigningSha256(installedInfo)
+            val apkFp = extractSigningSha256(archiveInfo)
+            if (installedFp != null && apkFp != null && installedFp != apkFp) {
+                return ApkPrecheckResult.SignatureMismatch(
+                    installedShort = installedFp.take(10),
+                    apkShort = apkFp.take(10)
+                )
+            }
+            ApkPrecheckResult.Ok
+        } catch (_: Exception) {
+            ApkPrecheckResult.Ok
+        }
+    }
+
+    fun openReleaseInBrowser(context: Context, url: String) {
+        if (!isAllowedGitHubUrl(url)) return
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult =
+        withContext(Dispatchers.IO) {
+            if (!apkFile.exists()) return@withContext InstallLaunchResult.FAILED
+            if (!canRequestPackageInstalls(context)) {
+                return@withContext InstallLaunchResult.NEEDS_PERMISSION
+            }
+
+            // Prefer Android's PackageInstaller Session API: streams the APK into an OS-managed
+            // session (preventing FileProvider URI permission loss during Play Protect scans)
+            // and reports exact installation status/errors via UpdateInstallReceiver.
+            var session: PackageInstaller.Session? = null
+            try {
+                val appContext = context.applicationContext
+                val packageInstaller = appContext.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(appContext.packageName)
+                    setSize(apkFile.length())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    }
+                }
+                val sessionId = packageInstaller.createSession(params)
+                session = packageInstaller.openSession(sessionId)
+
+                FileInputStream(apkFile).use { input ->
+                    session.openWrite("zen_planner_update.apk", 0, apkFile.length()).use { out ->
+                        input.copyTo(out, bufferSize = 32 * 1024)
+                        session.fsync(out)
+                    }
+                }
+
+                val callbackIntent = Intent(appContext, UpdateInstallReceiver::class.java)
+                val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val statusPendingIntent = PendingIntent.getBroadcast(
+                    appContext,
+                    sessionId,
+                    callbackIntent,
+                    piFlags
+                )
+                session.commit(statusPendingIntent.intentSender)
+                session.close()
+                session = null
+                InstallLaunchResult.LAUNCHED
+            } catch (_: Exception) {
+                try {
+                    session?.abandon()
+                } catch (_: Exception) {
+                }
+                launchLegacyViewInstaller(context, apkFile)
+            }
+        }
+
+    private fun launchLegacyViewInstaller(context: Context, apkFile: File): InstallLaunchResult {
         return try {
             val uri = FileProvider.getUriForFile(
                 context,

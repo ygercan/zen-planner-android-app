@@ -12,8 +12,11 @@ import com.example.notifications.ReminderNotificationHelper
 import com.example.notifications.ReminderSyncBus
 import com.example.notifications.ReminderTargetType
 import com.example.notifications.SimulatedPushReminder
+import com.example.update.ApkPrecheckResult
 import com.example.update.AppUpdateManager
+import com.example.update.InstallEvent
 import com.example.update.InstallLaunchResult
+import com.example.update.UpdateInstallBus
 import com.example.update.UpdateState
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
@@ -75,6 +78,27 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                     _badgeCelebrationQueue.update { it + event.unlockedBadges }
                 }
                 _reminderFeedback.tryEmit(event.message)
+            }
+        }
+        viewModelScope.launch {
+            UpdateInstallBus.events.collect { event ->
+                when (event) {
+                    is InstallEvent.NeedsConfirmation -> Unit
+                    is InstallEvent.Succeeded -> {
+                        _updateState.value = UpdateState.UpToDate(BuildConfig.VERSION_NAME)
+                        _reminderFeedback.tryEmit("Güncelleme başarıyla kuruldu ✓")
+                    }
+                    is InstallEvent.Failed -> {
+                        val currentRelease = when (val curr = _updateState.value) {
+                            is UpdateState.ReadyToInstall -> curr.release
+                            is UpdateState.NeedsInstallPermission -> curr.release
+                            is UpdateState.Available -> curr.release
+                            is UpdateState.Error -> curr.release
+                            else -> null
+                        }
+                        _updateState.value = UpdateState.Error(event.userMessage, currentRelease)
+                    }
+                }
             }
         }
     }
@@ -908,6 +932,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             is UpdateState.Available -> curr.release
             is UpdateState.ReadyToInstall -> curr.release
             is UpdateState.NeedsInstallPermission -> curr.release
+            is UpdateState.Error -> curr.release ?: return
             else -> return
         }
         viewModelScope.launch {
@@ -920,22 +945,12 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             }
             result.fold(
                 onSuccess = { file ->
-                    when (AppUpdateManager.launchApkInstaller(context, file)) {
-                        InstallLaunchResult.LAUNCHED -> {
-                            _updateState.value = UpdateState.ReadyToInstall(release, file)
-                        }
-                        InstallLaunchResult.NEEDS_PERMISSION -> {
-                            _updateState.value = UpdateState.NeedsInstallPermission(release, file)
-                            AppUpdateManager.openUnknownSourcesSettings(context)
-                        }
-                        InstallLaunchResult.FAILED -> {
-                            _updateState.value = UpdateState.Error("Yükleyici başlatılamadı. Tekrar deneyin.")
-                        }
-                    }
+                    launchVerifiedInstall(context, release, file)
                 },
                 onFailure = { err ->
                     _updateState.value = UpdateState.Error(
-                        err.message ?: "Güncelleme paketi indirilemedi."
+                        err.message ?: "Güncelleme paketi indirilemedi.",
+                        release
                     )
                 }
             )
@@ -948,6 +963,42 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             is UpdateState.NeedsInstallPermission -> curr.release to curr.apkFile
             else -> return
         }
+        viewModelScope.launch {
+            launchVerifiedInstall(context, release, file)
+        }
+    }
+
+    private suspend fun launchVerifiedInstall(
+        context: Context,
+        release: com.example.update.ReleaseInfo,
+        file: java.io.File
+    ) {
+        when (val check = AppUpdateManager.verifyDownloadedApk(context.applicationContext, file)) {
+            is ApkPrecheckResult.SignatureMismatch -> {
+                _updateState.value = UpdateState.Error(
+                    "İmza uyuşmazlığı: İndirilen sürüm (${release.tagName}) telefonunuzdaki mevcut uygulamadan farklı bir anahtarla imzalanmış. Önce Ayarlar > Yedek Paylaş ile verinizi yedekleyin, mevcut uygulamayı kaldırıp bu sürümü tarayıcıdan kurun.",
+                    release
+                )
+                return
+            }
+            is ApkPrecheckResult.VersionDowngrade -> {
+                _updateState.value = UpdateState.Error(
+                    "İndirilen APK sürüm kodu (${check.apkCode}) mevcut sürümden (${check.installedCode}) düşük olduğu için kurulamıyor.",
+                    release
+                )
+                return
+            }
+            is ApkPrecheckResult.PackageMismatch -> {
+                _updateState.value = UpdateState.Error(
+                    "APK paket kimliği uyuşmuyor (${check.apkPackage}).",
+                    release
+                )
+                return
+            }
+            ApkPrecheckResult.Ok -> Unit
+        }
+
+        _updateState.value = UpdateState.ReadyToInstall(release, file)
         when (AppUpdateManager.launchApkInstaller(context, file)) {
             InstallLaunchResult.LAUNCHED -> {
                 _updateState.value = UpdateState.ReadyToInstall(release, file)
@@ -957,7 +1008,10 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 AppUpdateManager.openUnknownSourcesSettings(context)
             }
             InstallLaunchResult.FAILED -> {
-                _updateState.value = UpdateState.Error("APK dosyası bulunamadı, lütfen tekrar indirin.")
+                _updateState.value = UpdateState.Error(
+                    "Yükleyici başlatılamadı. Tekrar deneyin veya GitHub'dan indirin.",
+                    release
+                )
             }
         }
     }

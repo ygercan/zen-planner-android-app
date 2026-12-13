@@ -131,6 +131,7 @@ fun UpdateDetailSheet(
     onStartDownload: () -> Unit,
     onInstallDownloaded: () -> Unit,
     onOpenPermissionSettings: () -> Unit,
+    onOpenInBrowser: (String) -> Unit,
     onRetryCheck: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -140,6 +141,7 @@ fun UpdateDetailSheet(
         is UpdateState.Downloading -> updateState.release
         is UpdateState.ReadyToInstall -> updateState.release
         is UpdateState.NeedsInstallPermission -> updateState.release
+        is UpdateState.Error -> updateState.release
         else -> null
     }
 
@@ -306,6 +308,56 @@ fun UpdateDetailSheet(
                             Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Yükleyiciyi Aç (${release.tagName})", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onOpenInBrowser(release.htmlUrl) },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, colors.border)
+                        ) {
+                            Text("GitHub Sayfasında Aç", color = colors.inkPrimary)
+                        }
+                    }
+
+                    is UpdateState.Error -> {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.pastelPeach,
+                            border = BorderStroke(1.dp, colors.accentPrivate.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(Icons.Outlined.Security, null, tint = colors.accentPrivate)
+                                Text(
+                                    text = updateState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onOpenInBrowser(release.htmlUrl) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, colors.border)
+                            ) {
+                                Text("GitHub'da Aç", color = colors.inkPrimary)
+                            }
+                            Button(
+                                onClick = onStartDownload,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
+                            ) {
+                                Text("Tekrar Dene", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 

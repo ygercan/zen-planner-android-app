@@ -30,6 +30,8 @@ import com.example.ui.screens.*
 import com.example.ui.theme.ZenPlannerTheme
 import com.example.ui.theme.ZenTheme
 import com.example.update.AppUpdateManager
+import com.example.update.InstallEvent
+import com.example.update.UpdateInstallBus
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerViewModel
 import kotlinx.coroutines.launch
@@ -74,6 +76,17 @@ fun ZenPlannerApp(
                 message = message,
                 duration = SnackbarDuration.Short
             )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        UpdateInstallBus.events.collect { event ->
+            if (event is InstallEvent.NeedsConfirmation) {
+                try {
+                    context.startActivity(event.confirmIntent)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -410,6 +423,7 @@ fun ZenPlannerApp(
                     onStartDownload = { viewModel.downloadAndInstallUpdate(context) },
                     onInstallDownloaded = { viewModel.installDownloadedUpdate(context) },
                     onOpenPermissionSettings = { AppUpdateManager.openUnknownSourcesSettings(context) },
+                    onOpenInBrowser = { url -> AppUpdateManager.openReleaseInBrowser(context, url) },
                     onRetryCheck = { viewModel.checkForUpdates(silent = false) },
                     onDismiss = { updateSheetOpen = false }
                 )
