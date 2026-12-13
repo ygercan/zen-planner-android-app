@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.GroceryListId
@@ -50,7 +53,9 @@ fun ZenPlannerApp(
     val updateBannerDismissed by viewModel.updateBannerDismissed.collectAsStateWithLifecycle()
     val badgeQueue by viewModel.badgeCelebrationQueue.collectAsStateWithLifecycle()
     val activeCelebrationBadge = badgeQueue.firstOrNull()
+    val simulatedPush by viewModel.simulatedPush.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -59,7 +64,28 @@ fun ZenPlannerApp(
     var moreHubOpen by remember { mutableStateOf(false) }
     var quickAddOpen by remember { mutableStateOf(false) }
     var updateSheetOpen by remember { mutableStateOf(false) }
+    var remindersSheetOpen by remember { mutableStateOf(false) }
     var activeLongPressItem by remember { mutableStateOf<LongPressItem?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.reminderFeedback.collect { message ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.reloadFromDisk()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Contextual screen state shared with QuickAddSheet
     var calendarSelectedIso by remember { mutableStateOf(DateUtils.getTodayIso()) }
@@ -99,10 +125,12 @@ fun ZenPlannerApp(
         ?: uiState.activeTab.defaultLabel
 
     BackHandler(
-        enabled = activeCelebrationBadge != null || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+        enabled = activeCelebrationBadge != null || simulatedPush != null || remindersSheetOpen || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
     ) {
         when {
             activeCelebrationBadge != null -> viewModel.dismissCurrentBadgeCelebration()
+            simulatedPush != null -> viewModel.dismissSimulatedPush()
+            remindersSheetOpen -> remindersSheetOpen = false
             updateSheetOpen -> updateSheetOpen = false
             quickAddOpen -> quickAddOpen = false
             moreHubOpen -> moreHubOpen = false
@@ -131,7 +159,9 @@ fun ZenPlannerApp(
                             isSecondaryModule = isSecondaryActive,
                             selectedDateIso = uiState.selectedDateIso,
                             themeMode = uiState.planner.themeMode,
+                            remindersEnabled = uiState.planner.remindersEnabled,
                             onBackToToday = { viewModel.setActiveTab(homeTab) },
+                            onOpenReminders = { remindersSheetOpen = true },
                             onCycleTheme = { viewModel.cycleThemeMode() },
                             onOpenSettings = {
                                 settingsOpenImport = false
@@ -385,7 +415,24 @@ fun ZenPlannerApp(
                 )
             }
 
-            // 7. Full-Screen Habit Badge Unlock Celebration Overlay
+            if (remindersSheetOpen) {
+                RemindersSheet(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    onDismiss = { remindersSheetOpen = false }
+                )
+            }
+
+            // 7. In-App Heads-Up Push Notification Simulation Banner
+            SimulatedPushBanner(
+                push = simulatedPush,
+                onQuickComplete = { viewModel.quickCompleteSimulatedPush() },
+                onSnooze = { viewModel.snoozeSimulatedPush() },
+                onDismiss = { viewModel.dismissSimulatedPush() },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+
+            // 8. Full-Screen Habit Badge Unlock Celebration Overlay
             BadgeUnlockCelebrationOverlay(
                 badge = activeCelebrationBadge,
                 onDismiss = { viewModel.dismissCurrentBadgeCelebration() }

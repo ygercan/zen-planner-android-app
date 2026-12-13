@@ -72,6 +72,7 @@ fun QuickAddSheet(
         mutableStateOf(if (activeTab == TabId.WORK) TaskCategory.WORK else TaskCategory.WORK)
     }
     var taskPriority by remember { mutableStateOf(TaskPriority.MEDIUM) }
+    var reminderTime by remember { mutableStateOf<String?>(null) }
 
     // Schedule state
     var scheduleTime by remember { mutableStateOf("14:00") }
@@ -124,7 +125,7 @@ fun QuickAddSheet(
         when (selectedKind) {
             QuickAddKind.TASK -> {
                 if (title.isBlank()) return
-                viewModel.addTask(title, taskCategory, taskPriority, selectedDateIso)
+                viewModel.addTask(title, taskCategory, taskPriority, selectedDateIso, reminderTime)
             }
             QuickAddKind.SCHEDULE -> {
                 if (title.isBlank()) return
@@ -153,7 +154,7 @@ fun QuickAddSheet(
             }
             QuickAddKind.HABIT -> {
                 if (title.isBlank()) return
-                viewModel.addHabit(title)
+                viewModel.addHabit(title, reminderTime)
             }
             QuickAddKind.FINANCE -> {
                 val amt = amountText.replace(",", ".").toDoubleOrNull() ?: return
@@ -278,6 +279,11 @@ fun QuickAddSheet(
                             )
                         }
                     }
+                    ReminderTimePickerRow(
+                        selectedTime = reminderTime,
+                        accentColor = accent,
+                        onSelectTime = { reminderTime = it }
+                    )
                 }
 
                 QuickAddKind.SCHEDULE -> {
@@ -450,6 +456,11 @@ fun QuickAddSheet(
                         placeholder = "Alışkanlık adı (örn. 15 dk kitap oku)...",
                         onDone = ::submit,
                         modifier = Modifier.fillMaxWidth().testTag("quick_add_title_input")
+                    )
+                    ReminderTimePickerRow(
+                        selectedTime = reminderTime,
+                        accentColor = colors.accentFitness,
+                        onSelectTime = { reminderTime = it }
                     )
                 }
 

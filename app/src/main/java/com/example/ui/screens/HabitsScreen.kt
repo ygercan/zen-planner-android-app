@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -382,6 +383,28 @@ private fun HabitStreakCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (stats.isAtRiskToday) colors.accentFitness else colors.inkMuted
                     )
+                    if (!habit.reminderTime.isNullOrBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Alarm,
+                                contentDescription = "Alışkanlık hatırlatıcısı",
+                                tint = colors.accentWork,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "Her gün ${habit.reminderTime}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = colors.accentWork
+                            )
+                        }
+                    }
                 }
 
                 // Animated Flame Streak Pill

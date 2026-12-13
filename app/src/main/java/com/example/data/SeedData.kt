@@ -42,7 +42,7 @@ object SeedData {
             tasks = listOf(
                 Task("t1", "Yeni ürün açılış sayfası taslağını bitir", TaskCategory.WORK, TaskPriority.HIGH, true, mon),
                 Task("t2", "API sürüm notlarını ve release akışını test et", TaskCategory.WORK, TaskPriority.MEDIUM, true, mon),
-                Task("t3", "Tasarım sistemi token temizliği", TaskCategory.WORK, TaskPriority.LOW, false, mon),
+                Task("t3", "Tasarım sistemi token temizliği", TaskCategory.WORK, TaskPriority.LOW, false, mon, reminderTime = "14:00"),
                 Task("t4", "Haftalık sprint hedeflerini gözden geçir", TaskCategory.WORK, TaskPriority.MEDIUM, false, tue, carryover = true),
                 Task("t5", "Güneş gözlüğü çerçevesini tamire bırak", TaskCategory.PRIVATE, TaskPriority.MEDIUM, true, mon),
                 Task("t6", "Akşam yemeği için taze sebze al", TaskCategory.PRIVATE, TaskPriority.LOW, true, mon),
@@ -125,7 +125,8 @@ object SeedData {
                     name = "Güne 500 ml su ile başla",
                     days = listOf(true, true, true, true, true, true, false),
                     completedDates = (1..6).map { DateUtils.addDays(todayIso, -it) }.sorted(),
-                    bestStreak = 6
+                    bestStreak = 6,
+                    reminderTime = "20:30"
                 ),
                 HabitItem(
                     id = "h2",

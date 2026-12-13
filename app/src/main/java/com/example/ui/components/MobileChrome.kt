@@ -71,7 +71,9 @@ fun MobileTopBar(
     isSecondaryModule: Boolean,
     selectedDateIso: String,
     themeMode: ThemeMode,
+    remindersEnabled: Boolean,
     onBackToToday: () -> Unit,
+    onOpenReminders: () -> Unit,
     onCycleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onExportBackup: () -> Unit,
@@ -149,9 +151,31 @@ fun MobileTopBar(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(contentAlignment = Alignment.TopEnd) {
+                FrostedIconButton(
+                    icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                    contentDescription = "Hatırlatıcılar ve bildirimler",
+                    tint = if (remindersEnabled) accent else colors.inkMuted,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenReminders()
+                    },
+                    modifier = Modifier.testTag("reminders_button")
+                )
+                if (remindersEnabled) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = (-10).dp, y = 10.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentPrivate)
+                    )
+                }
+            }
+
             val themeIcon = when (themeMode) {
                 ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
                 ThemeMode.LIGHT -> Icons.Outlined.LightMode

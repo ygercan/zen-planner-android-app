@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.model.*
+import com.example.notifications.ReminderTargetType
 import com.example.ui.theme.ZenTheme
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerViewModel
@@ -92,6 +93,15 @@ fun ItemActionSheet(
     var taskPriority by remember(item) {
         mutableStateOf((item as? LongPressItem.TaskItem)?.task?.priority ?: TaskPriority.MEDIUM)
     }
+    var reminderTime by remember(item) {
+        mutableStateOf(
+            when (item) {
+                is LongPressItem.TaskItem -> item.task.reminderTime
+                is LongPressItem.Habit -> item.habit.reminderTime
+                else -> null
+            }
+        )
+    }
     var eventCategory by remember(item) {
         mutableStateOf((item as? LongPressItem.EventItem)?.event?.category ?: EventCategory.WORK)
     }
@@ -127,14 +137,25 @@ fun ItemActionSheet(
 
     fun saveChanges() {
         when (item) {
-            is LongPressItem.TaskItem -> viewModel.updateTask(item.task.id, title = primaryText, priority = taskPriority)
+            is LongPressItem.TaskItem -> viewModel.updateTask(
+                id = item.task.id,
+                title = primaryText,
+                priority = taskPriority,
+                reminderTime = reminderTime,
+                clearReminder = reminderTime == null
+            )
             is LongPressItem.ScheduleItem -> viewModel.updateSchedule(item.block.id, extraText.ifBlank { item.block.time }, primaryText)
             is LongPressItem.TrackerItem -> viewModel.updateTrackerCheck(item.tracker.id, primaryText)
             is LongPressItem.EventItem -> viewModel.updateEvent(item.event.id, primaryText, eventCategory, item.event.date)
             is LongPressItem.Grocery -> viewModel.updateGrocery(item.item.id, primaryText, groceryCategory)
             is LongPressItem.Routine -> viewModel.updateRoutineStep(item.step.id, primaryText, routineTag, extraText.ifBlank { null })
             is LongPressItem.Workout -> viewModel.updateWorkout(item.entry.id, primaryText, workoutType, extraText.toIntOrNull() ?: item.entry.durationMin)
-            is LongPressItem.Habit -> viewModel.updateHabit(item.habit.id, primaryText)
+            is LongPressItem.Habit -> viewModel.updateHabit(
+                id = item.habit.id,
+                name = primaryText,
+                reminderTime = reminderTime,
+                clearReminder = reminderTime == null
+            )
             is LongPressItem.Bill -> {
                 val amt = amountText.replace(",", ".").toDoubleOrNull() ?: item.bill.amount
                 viewModel.updateBill(item.bill.id, primaryText, amt, extraText.toIntOrNull() ?: item.bill.dueDay)
@@ -221,7 +242,25 @@ fun ItemActionSheet(
                             }
                         )
                     }
+                    ZenPillButton(
+                        label = "Bildirim Testi",
+                        selected = false,
+                        onClick = {
+                            onDismiss()
+                            viewModel.triggerReminderSimulation(ReminderTargetType.TASK, item.task.id)
+                        }
+                    )
                 }
+            }
+            if (item is LongPressItem.Habit) {
+                ZenPillButton(
+                    label = "Hatırlatıcı Test Et",
+                    selected = false,
+                    onClick = {
+                        onDismiss()
+                        viewModel.triggerReminderSimulation(ReminderTargetType.HABIT, item.habit.id)
+                    }
+                )
             }
 
             ZenTextInput(
@@ -243,6 +282,18 @@ fun ItemActionSheet(
                             )
                         }
                     }
+                    ReminderTimePickerRow(
+                        selectedTime = reminderTime,
+                        accentColor = colors.accentWork,
+                        onSelectTime = { reminderTime = it }
+                    )
+                }
+                is LongPressItem.Habit -> {
+                    ReminderTimePickerRow(
+                        selectedTime = reminderTime,
+                        accentColor = colors.accentFitness,
+                        onSelectTime = { reminderTime = it }
+                    )
                 }
                 is LongPressItem.ScheduleItem -> {
                     ZenTextInput(

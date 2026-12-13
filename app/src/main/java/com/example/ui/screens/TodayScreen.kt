@@ -738,7 +738,10 @@ fun SwipeableTaskRow(
                 accentColor = accent,
                 onClick = onToggle
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -748,6 +751,27 @@ fun SwipeableTaskRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (!task.reminderTime.isNullOrBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Alarm,
+                            contentDescription = "Hatırlatıcı saati",
+                            tint = if (task.done) colors.inkMuted else accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = task.reminderTime,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = if (task.done) colors.inkMuted else accent
+                        )
+                    }
+                }
             }
             Surface(
                 shape = CircleShape,

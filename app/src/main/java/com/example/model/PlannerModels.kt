@@ -33,7 +33,8 @@ data class Task(
     val priority: TaskPriority = TaskPriority.MEDIUM,
     val done: Boolean = false,
     val dueDate: String,
-    val carryover: Boolean = false
+    val carryover: Boolean = false,
+    val reminderTime: String? = null
 )
 
 @Serializable
@@ -140,7 +141,8 @@ data class HabitItem(
     val name: String,
     val days: List<Boolean> = List(7) { false },
     val completedDates: List<String> = emptyList(),
-    val bestStreak: Int = 0
+    val bestStreak: Int = 0,
+    val reminderTime: String? = null
 )
 
 @Serializable
@@ -261,7 +263,10 @@ data class PlannerState(
     val showFinanceCardOnToday: Boolean = false,
     val githubRepo: String = "",
     val autoCheckUpdates: Boolean = true,
-    val unlockedHabitBadges: List<String> = emptyList()
+    val unlockedHabitBadges: List<String> = emptyList(),
+    val remindersEnabled: Boolean = true,
+    val dailyTaskReminderTime: String = "09:30",
+    val dailyHabitReminderTime: String = "20:30"
 )
 
 data class PlannerMetrics(
