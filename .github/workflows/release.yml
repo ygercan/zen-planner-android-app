@@ -72,7 +72,7 @@ jobs:
           else
             LATEST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
             if [ -z "$LATEST_TAG" ]; then
-              CLEAN="1.0.0"
+              CLEAN="1.0.1"
             else
               BASE="${LATEST_TAG#v}"
               IFS='.' read -r MAJ MIN PAT <<< "$BASE"
@@ -120,13 +120,19 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > debug.keystore
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            echo "Using signing keystore from ANDROID_KEYSTORE_BASE64 secret."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Using repository debug.keystore.base64 for consistent update signing."
           elif [ ! -f debug.keystore ]; then
+            echo "::warning::No persistent keystore found; generating temporary keystore (in-place updates may fail due to signature mismatch)."
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Zen Planner,O=ZenPlanner,C=TR"
           fi
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build Android Release APK
         env:

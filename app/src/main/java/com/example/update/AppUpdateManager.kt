@@ -134,64 +134,143 @@ object AppUpdateManager {
         }
     }
 
-    suspend fun checkLatestRelease(repoSlug: String, currentVersion: String): UpdateState =
-        withContext(Dispatchers.IO) {
-            val validSlug = validateRepoSlug(repoSlug) ?: return@withContext UpdateState.NotConfigured
-            val apiUrl = "https://api.github.com/repos/$validSlug/releases/latest"
+    private fun isAllowedApiUrl(rawUrl: String): Boolean {
+        return try {
+            val uri = URI(rawUrl)
+            val scheme = uri.scheme?.lowercase(Locale.US) ?: return false
+            val host = uri.host?.lowercase(Locale.US) ?: return false
+            scheme == "https" && host == "api.github.com"
+        } catch (_: Exception) {
+            false
+        }
+    }
 
+    private fun fetchGitHubApi(initialUrl: String, currentVersion: String): Pair<Int, String> {
+        var currentUrl = initialUrl
+        var redirects = 0
+        while (true) {
+            if (!isAllowedApiUrl(currentUrl)) {
+                return -1 to ""
+            }
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10_000
                     readTimeout = 15_000
                     instanceFollowRedirects = false
                     setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                     setRequestProperty("User-Agent", "ZenPlanner-Android/$currentVersion")
                 }
-
                 val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location") ?: return code to ""
+                    redirects++
+                    if (redirects > MAX_REDIRECTS) return code to ""
+                    currentUrl = URI(currentUrl).resolve(location).toString()
+                    continue
+                }
+                val body = try {
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }
+                return code to body
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    private fun evaluateReleaseDto(
+        dto: GitHubReleaseDto,
+        validSlug: String,
+        currentVersion: String
+    ): UpdateState {
+        if (dto.tagName.isBlank()) {
+            return UpdateState.Error("Geçerli sürüm etiketi bulunamadı.")
+        }
+        val apkAsset = dto.assets.firstOrNull {
+            it.name.lowercase(Locale.US).endsWith(".apk") &&
+                isAllowedGitHubUrl(it.browserDownloadUrl)
+        }
+        if (!isNewerVersion(dto.tagName, currentVersion)) {
+            return UpdateState.UpToDate(currentVersion)
+        }
+        if (apkAsset == null) {
+            return UpdateState.Error(
+                "Yeni sürüm (${dto.tagName}) bulundu ancak indirilebilir APK dosyası eklenmemiş."
+            )
+        }
+        val safeHtmlUrl = if (isAllowedGitHubUrl(dto.htmlUrl)) {
+            dto.htmlUrl
+        } else {
+            "https://github.com/$validSlug/releases"
+        }
+        return UpdateState.Available(
+            ReleaseInfo(
+                tagName = dto.tagName,
+                versionName = normalizeVersion(dto.tagName),
+                title = dto.name?.takeIf { it.isNotBlank() } ?: "Zen Planner ${dto.tagName}",
+                releaseNotes = dto.body?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "Yeni sürüm iyileştirmeleri ve hata düzeltmeleri içerir.",
+                apkDownloadUrl = apkAsset.browserDownloadUrl,
+                apkSizeBytes = apkAsset.size,
+                htmlUrl = safeHtmlUrl
+            )
+        )
+    }
+
+    suspend fun checkLatestRelease(repoSlug: String, currentVersion: String): UpdateState =
+        withContext(Dispatchers.IO) {
+            val validSlug = validateRepoSlug(repoSlug) ?: return@withContext UpdateState.NotConfigured
+            val latestUrl = "https://api.github.com/repos/$validSlug/releases/latest"
+
+            try {
+                val (code, bodyText) = fetchGitHubApi(latestUrl, currentVersion)
                 when (code) {
                     200 -> {
-                        val bodyText = conn.inputStream.bufferedReader().use { it.readText() }
                         val dto = json.decodeFromString<GitHubReleaseDto>(bodyText)
-                        if (dto.tagName.isBlank()) {
-                            return@withContext UpdateState.Error("Geçerli sürüm etiketi bulunamadı.")
-                        }
-                        val apkAsset = dto.assets.firstOrNull {
-                            it.name.lowercase(Locale.US).endsWith(".apk") &&
-                                isAllowedGitHubUrl(it.browserDownloadUrl)
-                        }
-                        if (!isNewerVersion(dto.tagName, currentVersion)) {
-                            return@withContext UpdateState.UpToDate(currentVersion)
-                        }
-                        if (apkAsset == null) {
-                            return@withContext UpdateState.Error(
-                                "Yeni sürüm (${dto.tagName}) bulundu ancak indirilebilir APK dosyası eklenmemiş."
-                            )
-                        }
-                        val safeHtmlUrl = if (isAllowedGitHubUrl(dto.htmlUrl)) dto.htmlUrl else "https://github.com/$validSlug/releases"
-                        UpdateState.Available(
-                            ReleaseInfo(
-                                tagName = dto.tagName,
-                                versionName = normalizeVersion(dto.tagName),
-                                title = dto.name?.takeIf { it.isNotBlank() } ?: "Zen Planner ${dto.tagName}",
-                                releaseNotes = dto.body?.trim()?.takeIf { it.isNotBlank() }
-                                    ?: "Yeni sürüm iyileştirmeleri ve hata düzeltmeleri içerir.",
-                                apkDownloadUrl = apkAsset.browserDownloadUrl,
-                                apkSizeBytes = apkAsset.size,
-                                htmlUrl = safeHtmlUrl
-                            )
-                        )
+                        evaluateReleaseDto(dto, validSlug, currentVersion)
                     }
-                    404 -> UpdateState.Error("GitHub deposu veya yayınlanmış Release bulunamadı ($validSlug).")
+                    404 -> {
+                        // /releases/latest returns 404 both for private repos AND for public repos
+                        // that only have pre-releases or no published releases yet.
+                        val listUrl = "https://api.github.com/repos/$validSlug/releases?per_page=10"
+                        val (listCode, listBody) = fetchGitHubApi(listUrl, currentVersion)
+                        when (listCode) {
+                            200 -> {
+                                val releases = json.decodeFromString<List<GitHubReleaseDto>>(listBody)
+                                    .filter { !it.draft && it.tagName.isNotBlank() }
+                                val candidate = releases.firstOrNull { rel ->
+                                    rel.assets.any {
+                                        it.name.lowercase(Locale.US).endsWith(".apk") &&
+                                            isAllowedGitHubUrl(it.browserDownloadUrl)
+                                    }
+                                } ?: releases.firstOrNull()
+
+                                if (candidate != null) {
+                                    evaluateReleaseDto(candidate, validSlug, currentVersion)
+                                } else {
+                                    UpdateState.Error(
+                                        "Depo bulundu ancak henüz yayınlanmış bir Release yok ($validSlug). GitHub'da Releases veya Actions üzerinden bir sürüm yayınlayın."
+                                    )
+                                }
+                            }
+                            404 -> UpdateState.Error(
+                                "Depo bulunamadı veya gizli (Private) ($validSlug). Güncelleme kontrolü için deponun herkese açık (Public) olması gerekir."
+                            )
+                            403 -> UpdateState.Error("GitHub API istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.")
+                            else -> UpdateState.Error("Güncelleme sunucusu yanıt vermedi (HTTP $listCode).")
+                        }
+                    }
                     403 -> UpdateState.Error("GitHub API istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.")
                     else -> UpdateState.Error("Güncelleme sunucusu yanıt vermedi (HTTP $code).")
                 }
             } catch (_: Exception) {
                 UpdateState.Error("İnternet bağlantısı kontrol edilemedi. Lütfen bağlantınızı kontrol edin.")
-            } finally {
-                conn?.disconnect()
             }
         }
 
