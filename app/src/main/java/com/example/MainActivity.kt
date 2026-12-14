@@ -6,7 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -180,22 +185,16 @@ fun ZenPlannerApp(
                             activeTab = uiState.activeTab,
                             activeLabel = activeModuleLabel,
                             isSecondaryModule = isSecondaryActive,
-                            isSettingsOpen = settingsOpen,
+                            isSettingsOpen = false,
                             selectedDateIso = uiState.selectedDateIso,
                             themeMode = uiState.planner.themeMode,
                             remindersEnabled = uiState.planner.remindersEnabled,
-                            onBack = {
-                                if (settingsOpen) {
-                                    settingsOpen = false
-                                } else {
-                                    viewModel.setActiveTab(homeTab)
-                                }
-                            },
+                            onBack = { viewModel.setActiveTab(homeTab) },
                             onOpenReminders = { remindersSheetOpen = true },
                             onCycleTheme = { viewModel.cycleThemeMode() },
                             onOpenSettings = { settingsOpen = true }
                         )
-                        if (!settingsOpen && !updateBannerDismissed) {
+                        if (!updateBannerDismissed) {
                             UpdateAvailableBanner(
                                 updateState = updateState,
                                 onOpenSheet = { updateSheetOpen = true },
@@ -216,20 +215,7 @@ fun ZenPlannerApp(
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
                     ) {
-                        if (settingsOpen) {
-                            SettingsScreen(
-                                uiState = uiState,
-                                updateState = updateState,
-                                viewModel = viewModel,
-                                onOpenReminders = { remindersSheetOpen = true },
-                                onOpenUpdateSheet = { updateSheetOpen = true },
-                                onExportJson = {
-                                    shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
-                                },
-                                onBack = { settingsOpen = false }
-                            )
-                        } else {
-                            Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
+                        Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
                             when (tab) {
                                 TabId.TODAY -> TodayScreen(
                                     uiState = uiState,
@@ -307,12 +293,59 @@ fun ZenPlannerApp(
                                 )
                             }
                         }
-                        }
                     }
                 }
             }
 
-            // 3. Undo Snackbar Floating Above Dock & FAB
+            // 3. Context-Aware Floating Action Button & Bottom Bar (hidden on full-screen Settings)
+            if (!settingsOpen) {
+                ZenContextFab(
+                    activeTab = uiState.activeTab,
+                    onClick = {
+                        if (uiState.activeTab == TabId.NOTES) {
+                            val id = viewModel.createNote()
+                            selectedNoteId = id
+                        } else {
+                            quickAddOpen = true
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 18.dp, bottom = 84.dp)
+                )
+
+                FloatingFrostedBottomBar(
+                    primaryModules = primaryModules,
+                    activeTab = uiState.activeTab,
+                    hasSecondaryModules = secondaryModules.isNotEmpty(),
+                    isSecondaryActive = isSecondaryActive,
+                    onSelectTab = { viewModel.setActiveTab(it) },
+                    onOpenMore = { moreHubOpen = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+
+            // 4. Independent Full-Screen Settings Page (slides in horizontally)
+            AnimatedVisibility(
+                visible = settingsOpen,
+                enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+                exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
+            ) {
+                SettingsScreen(
+                    uiState = uiState,
+                    updateState = updateState,
+                    viewModel = viewModel,
+                    onOpenReminders = { remindersSheetOpen = true },
+                    onOpenUpdateSheet = { updateSheetOpen = true },
+                    onExportJson = {
+                        shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                    },
+                    onBack = { settingsOpen = false }
+                )
+            }
+
+            // 5. Undo Snackbar Floating Above Dock & FAB (or bottom on Settings)
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
@@ -352,35 +385,6 @@ fun ZenPlannerApp(
                         }
                     }
                 }
-            }
-
-            // 4. Context-Aware Floating Action Button & Bottom Bar (hidden on full-screen Settings)
-            if (!settingsOpen) {
-                ZenContextFab(
-                    activeTab = uiState.activeTab,
-                    onClick = {
-                        if (uiState.activeTab == TabId.NOTES) {
-                            val id = viewModel.createNote()
-                            selectedNoteId = id
-                        } else {
-                            quickAddOpen = true
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 18.dp, bottom = 84.dp)
-                )
-
-                FloatingFrostedBottomBar(
-                    primaryModules = primaryModules,
-                    activeTab = uiState.activeTab,
-                    hasSecondaryModules = secondaryModules.isNotEmpty(),
-                    isSecondaryActive = isSecondaryActive,
-                    onSelectTab = { viewModel.setActiveTab(it) },
-                    onOpenMore = { moreHubOpen = true },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
             }
 
             // 5. Modal Bottom Sheets

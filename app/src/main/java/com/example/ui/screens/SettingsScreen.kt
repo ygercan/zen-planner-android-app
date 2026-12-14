@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -81,13 +82,63 @@ fun SettingsScreen(
         state.workouts.size +
         state.routineSteps.size
 
-    LazyColumn(
+    Surface(
         modifier = Modifier
             .fillMaxSize()
             .testTag("settings_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        color = colors.canvas
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FrostedIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Ayarlardan çık",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onBack()
+                    },
+                    modifier = Modifier.testTag("settings_back_button")
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Ayarlar",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Modüller, yedekleme ve tercihler",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 720.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 48.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
         // 1. Hero Summary Card
         item(key = "settings_hero") {
             ZenCard(accentGlow = colors.accentWork, showDotGrid = true) {
@@ -778,6 +829,9 @@ fun SettingsScreen(
                     .height(48.dp)
             ) {
                 Text("Planlayıcıya Dön", color = colors.inkMuted)
+            }
+        }
+                }
             }
         }
     }
