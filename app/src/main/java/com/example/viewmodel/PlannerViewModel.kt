@@ -10,8 +10,6 @@ import com.example.data.SeedData
 import com.example.model.*
 import com.example.notifications.ReminderNotificationHelper
 import com.example.notifications.ReminderSyncBus
-import com.example.notifications.ReminderTargetType
-import com.example.notifications.SimulatedPushReminder
 import com.example.update.ApkPrecheckResult
 import com.example.update.AppUpdateManager
 import com.example.update.InstallEvent
@@ -57,9 +55,6 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     private val _badgeCelebrationQueue = MutableStateFlow<List<HabitBadgeId>>(emptyList())
     val badgeCelebrationQueue: StateFlow<List<HabitBadgeId>> = _badgeCelebrationQueue.asStateFlow()
-
-    private val _simulatedPush = MutableStateFlow<SimulatedPushReminder?>(null)
-    val simulatedPush: StateFlow<SimulatedPushReminder?> = _simulatedPush.asStateFlow()
 
     private val _reminderFeedback = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val reminderFeedback: SharedFlow<String> = _reminderFeedback.asSharedFlow()
@@ -869,70 +864,11 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         updateHabit(id = id, name = habit.name, clearReminder = true)
     }
 
-    fun triggerReminderSimulation(
-        targetType: ReminderTargetType,
-        specificItemId: String? = null
-    ) {
-        val state = _uiState.value.planner
-        val push = ReminderNotificationHelper.buildSimulatedPush(state, targetType, specificItemId)
-        _simulatedPush.value = push
-
-        val notifId = ReminderNotificationHelper.requestCodeFor(
-            "sim_${targetType.name}",
-            push.targetItemId ?: "general"
-        )
-        ReminderNotificationHelper.showSystemNotification(
-            context = getApplication(),
-            notificationId = notifId,
-            targetType = push.targetType,
-            itemId = push.targetItemId,
-            title = push.subtitle,
-            body = push.title
-        )
-    }
-
-    fun quickCompleteSimulatedPush() {
-        val push = _simulatedPush.value ?: return
-        _simulatedPush.value = null
-        val targetId = push.targetItemId ?: return
-
-        when (push.targetType) {
-            ReminderTargetType.TASK -> {
-                val task = _uiState.value.planner.tasks.firstOrNull { it.id == targetId }
-                if (task != null && !task.done) {
-                    toggleTask(targetId)
-                }
-                _reminderFeedback.tryEmit("Görev hızlıca tamamlandı ✓")
-            }
-            ReminderTargetType.HABIT -> {
-                val todayIso = DateUtils.getTodayIso()
-                val weekDays = DateUtils.getWeekDays(todayIso)
-                val todayIdx = DateUtils.getDayOfWeekIndex(todayIso)
-                val habit = _uiState.value.planner.habits.firstOrNull { it.id == targetId }
-                if (habit != null && !HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)) {
-                    toggleHabitDay(targetId, todayIdx)
-                }
-                _reminderFeedback.tryEmit("Alışkanlık hızlıca işaretlendi ✓")
-            }
+    fun resyncAlarmsNow() {
+        val currentState = _uiState.value.planner
+        viewModelScope.launch(persistenceDispatcher) {
+            ReminderNotificationHelper.syncAlarms(getApplication(), currentState)
         }
-    }
-
-    fun snoozeSimulatedPush() {
-        val push = _simulatedPush.value ?: return
-        _simulatedPush.value = null
-        ReminderNotificationHelper.scheduleSnooze(
-            context = getApplication(),
-            targetType = push.targetType,
-            itemId = push.targetItemId,
-            title = push.subtitle,
-            body = push.title,
-            minutes = 15
-        )
-        _reminderFeedback.tryEmit("Hatırlatıcı 15 dakika ertelendi")
-    }
-
-    fun dismissSimulatedPush() {
-        _simulatedPush.value = null
     }
 
     // GitHub Releases Auto-Update

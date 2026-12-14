@@ -83,7 +83,6 @@ fun ZenPlannerApp(
     val updateBannerDismissed by viewModel.updateBannerDismissed.collectAsStateWithLifecycle()
     val badgeQueue by viewModel.badgeCelebrationQueue.collectAsStateWithLifecycle()
     val activeCelebrationBadge = badgeQueue.firstOrNull()
-    val simulatedPush by viewModel.simulatedPush.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -164,6 +163,7 @@ fun ZenPlannerApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.reloadFromDisk()
+                viewModel.resyncAlarmsNow()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -208,11 +208,10 @@ fun ZenPlannerApp(
         ?: uiState.activeTab.defaultLabel
 
     BackHandler(
-        enabled = activeCelebrationBadge != null || simulatedPush != null || remindersSheetOpen || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+        enabled = activeCelebrationBadge != null || remindersSheetOpen || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
     ) {
         when {
             activeCelebrationBadge != null -> viewModel.dismissCurrentBadgeCelebration()
-            simulatedPush != null -> viewModel.dismissSimulatedPush()
             remindersSheetOpen -> remindersSheetOpen = false
             updateSheetOpen -> updateSheetOpen = false
             quickAddOpen -> {
@@ -498,16 +497,7 @@ fun ZenPlannerApp(
                 )
             }
 
-            // 7. In-App Heads-Up Push Notification Simulation Banner
-            SimulatedPushBanner(
-                push = simulatedPush,
-                onQuickComplete = { viewModel.quickCompleteSimulatedPush() },
-                onSnooze = { viewModel.snoozeSimulatedPush() },
-                onDismiss = { viewModel.dismissSimulatedPush() },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
-            // 8. Full-Screen Habit Badge Unlock Celebration Overlay
+            // 7. Full-Screen Habit Badge Unlock Celebration Overlay
             BadgeUnlockCelebrationOverlay(
                 badge = activeCelebrationBadge,
                 onDismiss = { viewModel.dismissCurrentBadgeCelebration() }

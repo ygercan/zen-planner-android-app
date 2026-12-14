@@ -8,7 +8,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -28,14 +30,21 @@ enum class ReminderTargetType {
     HABIT
 }
 
-data class SimulatedPushReminder(
-    val id: String,
+data class ReminderPayload(
     val targetType: ReminderTargetType,
     val targetItemId: String?,
     val title: String,
-    val subtitle: String,
-    val timeLabel: String,
-    val actionLabel: String
+    val body: String
+)
+
+data class ScheduledReminderInfo(
+    val id: String,
+    val targetType: ReminderTargetType,
+    val itemId: String?,
+    val title: String,
+    val timeText: String,
+    val triggerAtMillis: Long,
+    val isDailySummary: Boolean
 )
 
 data class ReminderSyncEvent(
@@ -53,7 +62,7 @@ object ReminderSyncBus {
 }
 
 object ReminderNotificationHelper {
-    const val CHANNEL_ID = "zen_planner_reminders"
+    const val CHANNEL_ID = "zen_planner_reminders_v2"
     const val ACTION_FIRE_REMINDER = "com.example.action.FIRE_REMINDER"
     const val ACTION_QUICK_COMPLETE = "com.example.action.QUICK_COMPLETE"
     const val ACTION_SNOOZE = "com.example.action.SNOOZE_REMINDER"
@@ -64,6 +73,8 @@ object ReminderNotificationHelper {
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
 
+    private const val PREFS_ALARMS = "zen_planner_alarm_registry"
+    private const val KEY_ACTIVE_CODES = "active_alarm_request_codes"
     private const val DAILY_TASK_ALARM_CODE = 10_001
     private const val DAILY_HABIT_ALARM_CODE = 10_002
     private const val SNOOZE_MINUTES = 15
@@ -76,15 +87,17 @@ object ReminderNotificationHelper {
                 "Görev & Alışkanlık Hatırlatıcıları",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Günlük görevler ve alışkanlık serileri için yerel hatırlatıcı bildirimler"
+                description = "Zamanlanmış görevler ve alışkanlıklar için tam zamanlı telefon bildirimleri"
                 enableVibration(true)
+                enableLights(true)
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
             }
             manager.createNotificationChannel(channel)
         }
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val runtimeGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -92,6 +105,45 @@ object ReminderNotificationHelper {
         } else {
             true
         }
+        return runtimeGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+
+    fun openNotificationSettings(context: Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun openExactAlarmSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(intent) }
+        }
+    }
+
+    fun formatHourMinute(hour: Int, minute: Int): String {
+        return "%02d:%02d".format(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
     }
 
     fun parseHourMinute(raw: String?): Pair<Int, Int>? {
@@ -104,99 +156,302 @@ object ReminderNotificationHelper {
         return hour to min
     }
 
-    fun computeNextTriggerMillis(hour: Int, minute: Int): Long {
-        val now = Calendar.getInstance()
+    fun computeNextDailyTriggerMillis(
+        hour: Int,
+        minute: Int,
+        skipToday: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis(),
+        minLeadMillis: Long = 2_000L
+    ): Long {
         val target = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now.timeInMillis + 10_000L) {
+            if (skipToday || timeInMillis <= nowMillis + minLeadMillis) {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
         }
         return target.timeInMillis
     }
 
-    fun syncAlarms(context: Context, state: PlannerState) {
-        ensureChannel(context)
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+    fun computeTaskTriggerMillis(
+        dueDateIso: String,
+        carryover: Boolean,
+        hour: Int,
+        minute: Int,
+        nowMillis: Long = System.currentTimeMillis(),
+        minLeadMillis: Long = 2_000L
+    ): Long {
+        if (!carryover) {
+            val parts = dueDateIso.split("-")
+            if (parts.size == 3) {
+                val y = parts[0].toIntOrNull()
+                val m = parts[1].toIntOrNull()
+                val d = parts[2].toIntOrNull()
+                if (y != null && m != null && d != null) {
+                    val dueCal = Calendar.getInstance().apply {
+                        set(Calendar.YEAR, y)
+                        set(Calendar.MONTH, m - 1)
+                        set(Calendar.DAY_OF_MONTH, d)
+                        set(Calendar.HOUR_OF_DAY, hour)
+                        set(Calendar.MINUTE, minute)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    if (dueCal.timeInMillis > nowMillis + minLeadMillis) {
+                        return dueCal.timeInMillis
+                    }
+                }
+            }
+        }
+        return computeNextDailyTriggerMillis(hour, minute, skipToday = false, nowMillis = nowMillis, minLeadMillis = minLeadMillis)
+    }
+
+    fun formatRemainingTime(triggerAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+        val diff = triggerAtMillis - nowMillis
+        if (diff <= 0L) return "Şimdi"
+        val totalMinutes = ((diff + 59_999L) / 60_000L).toInt()
+        if (totalMinutes <= 1) return "1 dk içinde"
+        if (totalMinutes < 60) return "$totalMinutes dk sonra"
+
+        val hours = totalMinutes / 60
+        val remMins = totalMinutes % 60
+        if (hours < 24) {
+            return if (remMins == 0) "$hours sa sonra" else "$hours sa $remMins dk sonra"
+        }
+
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val targetCal = Calendar.getInstance().apply { timeInMillis = triggerAtMillis }
+        val tomorrowCal = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val timeLabel = formatHourMinute(
+            targetCal.get(Calendar.HOUR_OF_DAY),
+            targetCal.get(Calendar.MINUTE)
+        )
+        if (targetCal.get(Calendar.YEAR) == tomorrowCal.get(Calendar.YEAR) &&
+            targetCal.get(Calendar.DAY_OF_YEAR) == tomorrowCal.get(Calendar.DAY_OF_YEAR)
+        ) {
+            return "Yarın $timeLabel"
+        }
+
+        val days = (diff / 86_400_000L).toInt().coerceAtLeast(1)
+        return "$days gün sonra • $timeLabel"
+    }
+
+    fun getUpcomingScheduledReminders(
+        state: PlannerState,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<ScheduledReminderInfo> {
+        if (!state.remindersEnabled) return emptyList()
+        val todayIso = DateUtils.getTodayIso()
+        val weekDays = DateUtils.getWeekDays(todayIso)
+        val result = mutableListOf<ScheduledReminderInfo>()
+
+        parseHourMinute(state.dailyTaskReminderTime)?.let { (h, m) ->
+            val trigger = computeNextDailyTriggerMillis(h, m, skipToday = false, nowMillis = nowMillis)
+            result.add(
+                ScheduledReminderInfo(
+                    id = "daily_task",
+                    targetType = ReminderTargetType.TASK,
+                    itemId = null,
+                    title = "Günlük Görev Hatırlatıcısı",
+                    timeText = state.dailyTaskReminderTime,
+                    triggerAtMillis = trigger,
+                    isDailySummary = true
+                )
+            )
+        }
+
+        parseHourMinute(state.dailyHabitReminderTime)?.let { (h, m) ->
+            val allHabitsDoneToday = state.habits.isNotEmpty() && state.habits.all { habit ->
+                HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+            }
+            val trigger = computeNextDailyTriggerMillis(h, m, skipToday = allHabitsDoneToday, nowMillis = nowMillis)
+            result.add(
+                ScheduledReminderInfo(
+                    id = "daily_habit",
+                    targetType = ReminderTargetType.HABIT,
+                    itemId = null,
+                    title = "Alışkanlık Serisi Hatırlatıcısı",
+                    timeText = state.dailyHabitReminderTime,
+                    triggerAtMillis = trigger,
+                    isDailySummary = true
+                )
+            )
+        }
+
+        state.tasks.forEach { task ->
+            val parsed = if (!task.done) parseHourMinute(task.reminderTime) else null
+            if (parsed != null) {
+                val trigger = computeTaskTriggerMillis(
+                    dueDateIso = task.dueDate,
+                    carryover = task.carryover,
+                    hour = parsed.first,
+                    minute = parsed.second,
+                    nowMillis = nowMillis
+                )
+                result.add(
+                    ScheduledReminderInfo(
+                        id = "task_${task.id}",
+                        targetType = ReminderTargetType.TASK,
+                        itemId = task.id,
+                        title = task.title,
+                        timeText = task.reminderTime.orEmpty(),
+                        triggerAtMillis = trigger,
+                        isDailySummary = false
+                    )
+                )
+            }
+        }
+
+        state.habits.forEach { habit ->
+            val parsed = parseHourMinute(habit.reminderTime)
+            if (parsed != null) {
+                val doneToday = HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+                val trigger = computeNextDailyTriggerMillis(
+                    hour = parsed.first,
+                    minute = parsed.second,
+                    skipToday = doneToday,
+                    nowMillis = nowMillis
+                )
+                result.add(
+                    ScheduledReminderInfo(
+                        id = "habit_${habit.id}",
+                        targetType = ReminderTargetType.HABIT,
+                        itemId = habit.id,
+                        title = habit.name,
+                        timeText = habit.reminderTime.orEmpty(),
+                        triggerAtMillis = trigger,
+                        isDailySummary = false
+                    )
+                )
+            }
+        }
+
+        return result.sortedBy { it.triggerAtMillis }
+    }
+
+    fun syncAlarms(
+        context: Context,
+        state: PlannerState,
+        minLeadMillis: Long = 2_000L
+    ) {
+        val appContext = context.applicationContext
+        ensureChannel(appContext)
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val prefs = appContext.getSharedPreferences(PREFS_ALARMS, Context.MODE_PRIVATE)
+        val previousCodes = prefs.getStringSet(KEY_ACTIVE_CODES, emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
 
         if (!state.remindersEnabled) {
-            cancelAlarm(context, alarmManager, DAILY_TASK_ALARM_CODE)
-            cancelAlarm(context, alarmManager, DAILY_HABIT_ALARM_CODE)
-            state.tasks.forEach { cancelAlarm(context, alarmManager, requestCodeFor("task", it.id)) }
-            state.habits.forEach { cancelAlarm(context, alarmManager, requestCodeFor("habit", it.id)) }
+            previousCodes.forEach { code -> cancelAlarm(appContext, alarmManager, code) }
+            cancelAlarm(appContext, alarmManager, DAILY_TASK_ALARM_CODE)
+            cancelAlarm(appContext, alarmManager, DAILY_HABIT_ALARM_CODE)
+            prefs.edit().remove(KEY_ACTIVE_CODES).apply()
             return
         }
 
-        // Daily task summary alarm
+        val nowMillis = System.currentTimeMillis()
+        val todayIso = DateUtils.getTodayIso()
+        val weekDays = DateUtils.getWeekDays(todayIso)
+        val activeCodes = mutableSetOf<Int>()
+
+        // 1. Daily task summary alarm
         parseHourMinute(state.dailyTaskReminderTime)?.let { (h, m) ->
+            activeCodes.add(DAILY_TASK_ALARM_CODE)
             scheduleAlarm(
-                context = context,
+                context = appContext,
                 alarmManager = alarmManager,
                 requestCode = DAILY_TASK_ALARM_CODE,
-                triggerAtMillis = computeNextTriggerMillis(h, m),
+                triggerAtMillis = computeNextDailyTriggerMillis(h, m, skipToday = false, nowMillis = nowMillis, minLeadMillis = minLeadMillis),
                 targetType = ReminderTargetType.TASK,
                 itemId = null,
                 title = "Günlük Görev Hatırlatıcısı",
                 body = "Bugünkü odak görevlerini kontrol etme zamanı."
             )
-        } ?: cancelAlarm(context, alarmManager, DAILY_TASK_ALARM_CODE)
+        }
 
-        // Daily habit streak protection alarm
+        // 2. Daily habit streak protection alarm
         parseHourMinute(state.dailyHabitReminderTime)?.let { (h, m) ->
+            val allHabitsDoneToday = state.habits.isNotEmpty() && state.habits.all { habit ->
+                HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+            }
+            activeCodes.add(DAILY_HABIT_ALARM_CODE)
             scheduleAlarm(
-                context = context,
+                context = appContext,
                 alarmManager = alarmManager,
                 requestCode = DAILY_HABIT_ALARM_CODE,
-                triggerAtMillis = computeNextTriggerMillis(h, m),
+                triggerAtMillis = computeNextDailyTriggerMillis(h, m, skipToday = allHabitsDoneToday, nowMillis = nowMillis, minLeadMillis = minLeadMillis),
                 targetType = ReminderTargetType.HABIT,
                 itemId = null,
                 title = "Alışkanlık Serini Koru!",
                 body = "Gün bitmeden alışkanlıklarını işaretleyip serini sürdür."
             )
-        } ?: cancelAlarm(context, alarmManager, DAILY_HABIT_ALARM_CODE)
+        }
 
-        // Individual task reminders
+        // 3. Individual task reminders (respects dueDate + exact time)
         state.tasks.forEach { task ->
             val code = requestCodeFor("task", task.id)
             val parsed = if (!task.done) parseHourMinute(task.reminderTime) else null
             if (parsed != null) {
+                activeCodes.add(code)
                 scheduleAlarm(
-                    context = context,
+                    context = appContext,
                     alarmManager = alarmManager,
                     requestCode = code,
-                    triggerAtMillis = computeNextTriggerMillis(parsed.first, parsed.second),
+                    triggerAtMillis = computeTaskTriggerMillis(
+                        dueDateIso = task.dueDate,
+                        carryover = task.carryover,
+                        hour = parsed.first,
+                        minute = parsed.second,
+                        nowMillis = nowMillis,
+                        minLeadMillis = minLeadMillis
+                    ),
                     targetType = ReminderTargetType.TASK,
                     itemId = task.id,
                     title = "Görev Hatırlatıcısı • ${task.reminderTime}",
                     body = task.title
                 )
-            } else {
-                cancelAlarm(context, alarmManager, code)
             }
         }
 
-        // Individual habit reminders
+        // 4. Individual habit reminders (skips today if already checked off)
         state.habits.forEach { habit ->
             val code = requestCodeFor("habit", habit.id)
             val parsed = parseHourMinute(habit.reminderTime)
             if (parsed != null) {
+                val doneToday = HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+                activeCodes.add(code)
                 scheduleAlarm(
-                    context = context,
+                    context = appContext,
                     alarmManager = alarmManager,
                     requestCode = code,
-                    triggerAtMillis = computeNextTriggerMillis(parsed.first, parsed.second),
+                    triggerAtMillis = computeNextDailyTriggerMillis(
+                        hour = parsed.first,
+                        minute = parsed.second,
+                        skipToday = doneToday,
+                        nowMillis = nowMillis,
+                        minLeadMillis = minLeadMillis
+                    ),
                     targetType = ReminderTargetType.HABIT,
                     itemId = habit.id,
                     title = "Alışkanlık Hatırlatıcısı • ${habit.reminderTime}",
                     body = habit.name
                 )
-            } else {
-                cancelAlarm(context, alarmManager, code)
             }
         }
+
+        // Cancel any previously registered alarms that are no longer active (deleted or completed)
+        (previousCodes - activeCodes).forEach { staleCode ->
+            cancelAlarm(appContext, alarmManager, staleCode)
+        }
+        prefs.edit().putStringSet(KEY_ACTIVE_CODES, activeCodes.map { it.toString() }.toSet()).apply()
     }
 
     fun scheduleSnooze(
@@ -207,11 +462,12 @@ object ReminderNotificationHelper {
         body: String,
         minutes: Int = SNOOZE_MINUTES
     ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val appContext = context.applicationContext
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val triggerAt = System.currentTimeMillis() + minutes * 60_000L
         val code = requestCodeFor("snooze_${targetType.name}", itemId ?: title)
         scheduleAlarm(
-            context = context,
+            context = appContext,
             alarmManager = alarmManager,
             requestCode = code,
             triggerAtMillis = triggerAt,
@@ -247,9 +503,13 @@ object ReminderNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            if (canScheduleExactAlarms(context)) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
         } catch (_: SecurityException) {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }
     }
 
@@ -266,6 +526,77 @@ object ReminderNotificationHelper {
         if (pi != null) {
             alarmManager.cancel(pi)
             pi.cancel()
+        }
+    }
+
+    fun buildDailyNotificationPayload(
+        state: PlannerState,
+        targetType: ReminderTargetType
+    ): ReminderPayload? {
+        val todayIso = DateUtils.getTodayIso()
+        val weekDays = DateUtils.getWeekDays(todayIso)
+        return when (targetType) {
+            ReminderTargetType.TASK -> {
+                val pendingToday = state.tasks.filter { !it.done && !it.carryover && it.dueDate == todayIso }
+                val pendingAny = state.tasks.filter { !it.done }
+                val focusList = pendingToday.ifEmpty { pendingAny }
+                val topTask = focusList.firstOrNull()
+                if (topTask != null) {
+                    val countLabel = if (focusList.size == 1) {
+                        "1 bekleyen görevin var"
+                    } else {
+                        "${focusList.size} bekleyen görevin var"
+                    }
+                    ReminderPayload(
+                        targetType = ReminderTargetType.TASK,
+                        targetItemId = topTask.id,
+                        title = "Görev Hatırlatıcısı • $countLabel",
+                        body = topTask.title
+                    )
+                } else {
+                    ReminderPayload(
+                        targetType = ReminderTargetType.TASK,
+                        targetItemId = null,
+                        title = "Günlük Plan Kontrolü",
+                        body = "Bugün için bekleyen görevin yok — yeni plan eklemek için dokun."
+                    )
+                }
+            }
+            ReminderTargetType.HABIT -> {
+                val pendingHabits = state.habits.filter { h ->
+                    !HabitStreakEngine.effectiveDateSet(h, weekDays).contains(todayIso)
+                }
+                val topHabit = pendingHabits.firstOrNull()
+                if (topHabit != null) {
+                    val stats = HabitStreakEngine.computeStats(topHabit, todayIso, weekDays)
+                    val detail = if (stats.currentStreak > 0) {
+                        "${topHabit.name} (${stats.currentStreak} günlük serini koru)"
+                    } else {
+                        topHabit.name
+                    }
+                    val countLabel = if (pendingHabits.size == 1) {
+                        "1 alışkanlık bekliyor"
+                    } else {
+                        "${pendingHabits.size} alışkanlık bekliyor"
+                    }
+                    ReminderPayload(
+                        targetType = ReminderTargetType.HABIT,
+                        targetItemId = topHabit.id,
+                        title = "Alışkanlık Hatırlatıcısı • $countLabel",
+                        body = detail
+                    )
+                } else if (state.habits.isEmpty()) {
+                    ReminderPayload(
+                        targetType = ReminderTargetType.HABIT,
+                        targetItemId = null,
+                        title = "Alışkanlık Zamanı",
+                        body = "Günlük ritmini oluşturmak için yeni bir alışkanlık ekle."
+                    )
+                } else {
+                    // All habits are already completed for today — no unnecessary notification
+                    null
+                }
+            }
         }
     }
 
@@ -291,11 +622,16 @@ object ReminderNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_zen_reminder)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(openPending)
 
@@ -337,82 +673,6 @@ object ReminderNotificationHelper {
             true
         } catch (_: SecurityException) {
             false
-        }
-    }
-
-    fun buildSimulatedPush(
-        state: PlannerState,
-        targetType: ReminderTargetType,
-        specificItemId: String? = null
-    ): SimulatedPushReminder {
-        val todayIso = DateUtils.getTodayIso()
-        val weekDays = DateUtils.getWeekDays(todayIso)
-        return when (targetType) {
-            ReminderTargetType.TASK -> {
-                val task = if (specificItemId != null) {
-                    state.tasks.firstOrNull { it.id == specificItemId }
-                } else {
-                    state.tasks.firstOrNull { !it.done && it.dueDate == todayIso }
-                        ?: state.tasks.firstOrNull { !it.done }
-                }
-                if (task != null) {
-                    SimulatedPushReminder(
-                        id = "sim_task_${task.id}_${System.currentTimeMillis()}",
-                        targetType = ReminderTargetType.TASK,
-                        targetItemId = task.id,
-                        title = task.title,
-                        subtitle = "Görev Hatırlatıcısı • ${task.priority.label} öncelik",
-                        timeLabel = task.reminderTime ?: state.dailyTaskReminderTime,
-                        actionLabel = "Tamamla"
-                    )
-                } else {
-                    SimulatedPushReminder(
-                        id = "sim_task_empty_${System.currentTimeMillis()}",
-                        targetType = ReminderTargetType.TASK,
-                        targetItemId = null,
-                        title = "Tüm görevler tamamlandı!",
-                        subtitle = "Harika gidiyorsun — yeni görev eklemek için dokun.",
-                        timeLabel = state.dailyTaskReminderTime,
-                        actionLabel = "Tamam"
-                    )
-                }
-            }
-            ReminderTargetType.HABIT -> {
-                val habit = if (specificItemId != null) {
-                    state.habits.firstOrNull { it.id == specificItemId }
-                } else {
-                    state.habits.firstOrNull { h ->
-                        !HabitStreakEngine.effectiveDateSet(h, weekDays).contains(todayIso)
-                    } ?: state.habits.firstOrNull()
-                }
-                if (habit != null) {
-                    val stats = HabitStreakEngine.computeStats(habit, todayIso, weekDays)
-                    val streakMsg = if (stats.currentStreak > 0) {
-                        "${stats.currentStreak} günlük serini korumak için işaretle"
-                    } else {
-                        "Yeni bir seri başlatmak için harika zaman"
-                    }
-                    SimulatedPushReminder(
-                        id = "sim_habit_${habit.id}_${System.currentTimeMillis()}",
-                        targetType = ReminderTargetType.HABIT,
-                        targetItemId = habit.id,
-                        title = habit.name,
-                        subtitle = streakMsg,
-                        timeLabel = habit.reminderTime ?: state.dailyHabitReminderTime,
-                        actionLabel = "İşaretle"
-                    )
-                } else {
-                    SimulatedPushReminder(
-                        id = "sim_habit_empty_${System.currentTimeMillis()}",
-                        targetType = ReminderTargetType.HABIT,
-                        targetItemId = null,
-                        title = "Alışkanlık Zamanı",
-                        subtitle = "Günlük ritmini korumak için bir alışkanlık ekle.",
-                        timeLabel = state.dailyHabitReminderTime,
-                        actionLabel = "Tamam"
-                    )
-                }
-            }
         }
     }
 

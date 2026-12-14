@@ -20,54 +20,58 @@ class ReminderReceiver : BroadcastReceiver() {
 
         when (action) {
             ReminderNotificationHelper.ACTION_FIRE_REMINDER -> {
-                val repo = PlannerRepository(context.applicationContext)
+                val appContext = context.applicationContext
+                val repo = PlannerRepository(appContext)
                 val state = repo.loadState()
                 if (!state.remindersEnabled) return
 
                 val todayIso = DateUtils.getTodayIso()
                 val weekDays = DateUtils.getWeekDays(todayIso)
 
-                val resolved = if (itemId.isNullOrBlank()) {
-                    ReminderNotificationHelper.buildSimulatedPush(state, targetType, null)
+                val payload = if (itemId.isNullOrBlank()) {
+                    ReminderNotificationHelper.buildDailyNotificationPayload(state, targetType)
                 } else {
                     val customTitle = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE)
                         ?: if (targetType == ReminderTargetType.TASK) "Görev Hatırlatıcısı" else "Alışkanlık Hatırlatıcısı"
                     val customBody = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY) ?: ""
-                    // Skip firing if already completed
-                    val alreadyDone = when (targetType) {
-                        ReminderTargetType.TASK -> state.tasks.firstOrNull { it.id == itemId }?.done == true
-                        ReminderTargetType.HABIT -> state.habits.firstOrNull { it.id == itemId }?.let {
-                            HabitStreakEngine.effectiveDateSet(it, weekDays).contains(todayIso)
-                        } == true
+
+                    val alreadyDoneOrDeleted = when (targetType) {
+                        ReminderTargetType.TASK -> {
+                            val task = state.tasks.firstOrNull { it.id == itemId }
+                            task == null || task.done
+                        }
+                        ReminderTargetType.HABIT -> {
+                            val habit = state.habits.firstOrNull { it.id == itemId }
+                            habit == null || HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+                        }
                     }
-                    if (alreadyDone) return
-                    SimulatedPushReminder(
-                        id = "alarm_$notificationId",
+                    if (alreadyDoneOrDeleted) null else ReminderPayload(
                         targetType = targetType,
                         targetItemId = itemId,
                         title = customTitle,
-                        subtitle = customBody,
-                        timeLabel = "",
-                        actionLabel = if (targetType == ReminderTargetType.TASK) "Tamamla" else "İşaretle"
+                        body = customBody
                     )
                 }
 
-                ReminderNotificationHelper.showSystemNotification(
-                    context = context,
-                    notificationId = notificationId,
-                    targetType = targetType,
-                    itemId = resolved.targetItemId,
-                    title = if (itemId.isNullOrBlank()) resolved.subtitle else resolved.title,
-                    body = if (itemId.isNullOrBlank()) resolved.title else resolved.subtitle
-                )
+                if (payload != null) {
+                    ReminderNotificationHelper.showSystemNotification(
+                        context = appContext,
+                        notificationId = notificationId,
+                        targetType = payload.targetType,
+                        itemId = payload.targetItemId,
+                        title = payload.title,
+                        body = payload.body
+                    )
+                }
 
-                // Re-schedule next day's cycle
-                ReminderNotificationHelper.syncAlarms(context.applicationContext, state)
+                // Re-schedule next day's exact alarm cycle with a 65s guard so it never double-fires in the same minute
+                ReminderNotificationHelper.syncAlarms(appContext, state, minLeadMillis = 65_000L)
             }
 
             ReminderNotificationHelper.ACTION_QUICK_COMPLETE -> {
                 if (itemId.isNullOrBlank()) return
-                val repo = PlannerRepository(context.applicationContext)
+                val appContext = context.applicationContext
+                val repo = PlannerRepository(appContext)
                 val state = repo.loadState()
                 val todayIso = DateUtils.getTodayIso()
                 val weekDays = DateUtils.getWeekDays(todayIso)
@@ -80,8 +84,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                         val updatedState = state.copy(tasks = updatedTasks)
                         repo.saveState(updatedState)
-                        ReminderNotificationHelper.syncAlarms(context.applicationContext, updatedState)
-                        ZenQuickWidgetProvider.refreshAllWidgets(context.applicationContext, updatedState)
+                        ReminderNotificationHelper.syncAlarms(appContext, updatedState)
+                        ZenQuickWidgetProvider.refreshAllWidgets(appContext, updatedState)
                         ReminderSyncBus.emit(ReminderSyncEvent("Görev bildirimden tamamlandı ✓"))
                     }
                     ReminderTargetType.HABIT -> {
@@ -105,8 +109,8 @@ class ReminderReceiver : BroadcastReceiver() {
                             unlockedHabitBadges = (state.unlockedHabitBadges + freshBadges.map { it.storageKey }).distinct()
                         )
                         repo.saveState(updatedState)
-                        ReminderNotificationHelper.syncAlarms(context.applicationContext, updatedState)
-                        ZenQuickWidgetProvider.refreshAllWidgets(context.applicationContext, updatedState)
+                        ReminderNotificationHelper.syncAlarms(appContext, updatedState)
+                        ZenQuickWidgetProvider.refreshAllWidgets(appContext, updatedState)
                         ReminderSyncBus.emit(
                             ReminderSyncEvent(
                                 message = "Alışkanlık bildirimden işaretlendi ✓",
@@ -120,10 +124,11 @@ class ReminderReceiver : BroadcastReceiver() {
             }
 
             ReminderNotificationHelper.ACTION_SNOOZE -> {
+                val appContext = context.applicationContext
                 val title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE) ?: "Zen Hatırlatıcı"
                 val body = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY) ?: ""
                 ReminderNotificationHelper.scheduleSnooze(
-                    context = context.applicationContext,
+                    context = appContext,
                     targetType = targetType,
                     itemId = itemId,
                     title = title,

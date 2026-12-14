@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.model.*
-import com.example.notifications.ReminderTargetType
 import com.example.ui.theme.ZenTheme
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerViewModel
@@ -242,25 +241,7 @@ fun ItemActionSheet(
                             }
                         )
                     }
-                    ZenPillButton(
-                        label = "Bildirim Testi",
-                        selected = false,
-                        onClick = {
-                            onDismiss()
-                            viewModel.triggerReminderSimulation(ReminderTargetType.TASK, item.task.id)
-                        }
-                    )
                 }
-            }
-            if (item is LongPressItem.Habit) {
-                ZenPillButton(
-                    label = "Hatırlatıcı Test Et",
-                    selected = false,
-                    onClick = {
-                        onDismiss()
-                        viewModel.triggerReminderSimulation(ReminderTargetType.HABIT, item.habit.id)
-                    }
-                )
             }
 
             ZenTextInput(

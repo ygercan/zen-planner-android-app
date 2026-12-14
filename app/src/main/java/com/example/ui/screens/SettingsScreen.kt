@@ -550,7 +550,7 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Outlined.NotificationsActive, null, tint = colors.accentFitness, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Saatleri Düzenle ve Bildirim Test Et", color = colors.inkPrimary)
+                    Text("Saatleri ve Alarm Takibini Yönet", color = colors.inkPrimary)
                 }
             }
         }
