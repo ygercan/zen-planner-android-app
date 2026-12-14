@@ -44,12 +44,13 @@ fun QuickAddSheet(
     financeMonthKey: String,
     viewModel: PlannerViewModel,
     onNoteCreated: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialKindOverride: QuickAddKind? = null
 ) {
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
 
-    val initialKind = when (activeTab) {
+    val initialKind = initialKindOverride ?: when (activeTab) {
         TabId.TODAY -> QuickAddKind.TASK
         TabId.WORK -> QuickAddKind.TASK
         TabId.CALENDAR -> QuickAddKind.EVENT
@@ -60,7 +61,7 @@ fun QuickAddSheet(
         TabId.FINANCE -> QuickAddKind.FINANCE
         TabId.NOTES -> QuickAddKind.NOTE
     }
-    var selectedKind by remember(activeTab) { mutableStateOf(initialKind) }
+    var selectedKind by remember(activeTab, initialKindOverride) { mutableStateOf(initialKind) }
 
     // Shared form fields
     var title by remember { mutableStateOf("") }
@@ -104,6 +105,7 @@ fun QuickAddSheet(
         QuickAddKind.SCHEDULE,
         QuickAddKind.TRACKER,
         QuickAddKind.EVENT,
+        QuickAddKind.HABIT,
         QuickAddKind.FINANCE,
         QuickAddKind.NOTE
     )
@@ -204,7 +206,11 @@ fun QuickAddSheet(
             ) {
                 Column {
                     Text(
-                        text = if (activeTab == TabId.TODAY) "Hızlı Ekle" else "Yeni ${selectedKind.label}",
+                        text = when {
+                            initialKindOverride != null -> "Hızlı ${selectedKind.label} Ekle"
+                            activeTab == TabId.TODAY -> "Hızlı Ekle"
+                            else -> "Yeni ${selectedKind.label}"
+                        },
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.inkPrimary
                     )

@@ -10,4 +10,6 @@
     <string name="action_delete">Sil</string>
     <string name="action_edit">Düzenle</string>
     <string name="action_close">Kapat</string>
+    <string name="widget_label">Zen Planner — Hızlı Giriş</string>
+    <string name="widget_description">Günlük özet, tek dokunuşla Su +1 ve hızlı görev, harcama, not, alışkanlık girişi.</string>
 </resources>

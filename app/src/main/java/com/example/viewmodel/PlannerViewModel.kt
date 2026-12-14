@@ -20,6 +20,7 @@ import com.example.update.UpdateInstallBus
 import com.example.update.UpdateState
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.widget.ZenQuickWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +70,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     init {
         val initialPlanner = _uiState.value.planner
         ReminderNotificationHelper.syncAlarms(getApplication(), initialPlanner)
+        ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), initialPlanner)
         if (initialPlanner.autoCheckUpdates && effectiveGithubRepo(initialPlanner).isNotBlank()) {
             checkForUpdates(silent = true)
         }
@@ -213,6 +215,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             viewModelScope.launch(persistenceDispatcher) {
                 repository.saveState(updatedState)
                 ReminderNotificationHelper.syncAlarms(getApplication(), updatedState)
+                ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), updatedState)
             }
             buildUiState(
                 state = updatedState,

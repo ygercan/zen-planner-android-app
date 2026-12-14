@@ -7,6 +7,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.data.PlannerRepository
 import com.example.model.HabitStreakEngine
 import com.example.util.DateUtils
+import com.example.widget.ZenQuickWidgetProvider
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -80,6 +81,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         val updatedState = state.copy(tasks = updatedTasks)
                         repo.saveState(updatedState)
                         ReminderNotificationHelper.syncAlarms(context.applicationContext, updatedState)
+                        ZenQuickWidgetProvider.refreshAllWidgets(context.applicationContext, updatedState)
                         ReminderSyncBus.emit(ReminderSyncEvent("Görev bildirimden tamamlandı ✓"))
                     }
                     ReminderTargetType.HABIT -> {
@@ -104,6 +106,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         )
                         repo.saveState(updatedState)
                         ReminderNotificationHelper.syncAlarms(context.applicationContext, updatedState)
+                        ZenQuickWidgetProvider.refreshAllWidgets(context.applicationContext, updatedState)
                         ReminderSyncBus.emit(
                             ReminderSyncEvent(
                                 message = "Alışkanlık bildirimden işaretlendi ✓",

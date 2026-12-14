@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_glass_surface">#AB171614</color>
+    <color name="widget_glass_stroke">#3DFFFFFF</color>
+    <color name="widget_tile_surface">#26FFFFFF</color>
+    <color name="widget_tile_stroke">#2EFFFFFF</color>
+    <color name="widget_tile_ripple">#33FFFFFF</color>
+    <color name="widget_water_pill_bg">#474B93BD</color>
+    <color name="widget_water_pill_stroke">#7380C5ED</color>
+    <color name="widget_ink_primary">#F6F3ED</color>
+    <color name="widget_ink_secondary">#C7C1B7</color>
+    <color name="widget_accent_task">#8CD4A4</color>
+    <color name="widget_accent_expense">#F59E8A</color>
+    <color name="widget_accent_note">#C7B8F2</color>
+    <color name="widget_accent_habit">#F5C474</color>
+    <color name="widget_accent_water">#88CCF2</color>
+    <color name="widget_badge_task">#338CD4A4</color>
+    <color name="widget_badge_expense">#33F59E8A</color>
+    <color name="widget_badge_note">#33C7B8F2</color>
+    <color name="widget_badge_habit">#33F5C474</color>
+</resources>

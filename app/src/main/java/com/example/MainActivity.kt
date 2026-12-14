@@ -39,21 +39,44 @@ import com.example.update.InstallEvent
 import com.example.update.UpdateInstallBus
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerViewModel
+import com.example.widget.ZenQuickWidgetProvider
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val pendingWidgetQuickAdd = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        consumeWidgetIntent(intent)
         setContent {
-            ZenPlannerApp()
+            ZenPlannerApp(
+                widgetQuickAddRequest = pendingWidgetQuickAdd.value,
+                onConsumeWidgetQuickAdd = { pendingWidgetQuickAdd.value = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeWidgetIntent(intent)
+    }
+
+    private fun consumeWidgetIntent(intent: Intent?) {
+        val kind = intent?.getStringExtra(ZenQuickWidgetProvider.EXTRA_WIDGET_QUICK_ADD)
+        if (!kind.isNullOrBlank()) {
+            pendingWidgetQuickAdd.value = kind
+            intent.removeExtra(ZenQuickWidgetProvider.EXTRA_WIDGET_QUICK_ADD)
         }
     }
 }
 
 @Composable
 fun ZenPlannerApp(
-    viewModel: PlannerViewModel = viewModel()
+    viewModel: PlannerViewModel = viewModel(),
+    widgetQuickAddRequest: String? = null,
+    onConsumeWidgetQuickAdd: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -69,9 +92,41 @@ fun ZenPlannerApp(
     var settingsOpen by remember { mutableStateOf(false) }
     var moreHubOpen by remember { mutableStateOf(false) }
     var quickAddOpen by remember { mutableStateOf(false) }
+    var quickAddOverrideKind by remember { mutableStateOf<QuickAddKind?>(null) }
     var updateSheetOpen by remember { mutableStateOf(false) }
     var remindersSheetOpen by remember { mutableStateOf(false) }
     var activeLongPressItem by remember { mutableStateOf<LongPressItem?>(null) }
+
+    LaunchedEffect(widgetQuickAddRequest) {
+        val request = widgetQuickAddRequest ?: return@LaunchedEffect
+        val mappedKind = when (request) {
+            ZenQuickWidgetProvider.QUICK_ADD_TASK -> QuickAddKind.TASK
+            ZenQuickWidgetProvider.QUICK_ADD_FINANCE -> QuickAddKind.FINANCE
+            ZenQuickWidgetProvider.QUICK_ADD_NOTE -> QuickAddKind.NOTE
+            ZenQuickWidgetProvider.QUICK_ADD_HABIT -> QuickAddKind.HABIT
+            else -> null
+        }
+        if (mappedKind != null) {
+            settingsOpen = false
+            moreHubOpen = false
+            remindersSheetOpen = false
+            updateSheetOpen = false
+            activeLongPressItem = null
+            val preferredTab = when (mappedKind) {
+                QuickAddKind.TASK -> TabId.TODAY
+                QuickAddKind.FINANCE -> TabId.FINANCE
+                QuickAddKind.NOTE -> TabId.NOTES
+                QuickAddKind.HABIT -> TabId.HABITS
+                else -> null
+            }
+            if (preferredTab != null && uiState.planner.modules.any { it.id == preferredTab && it.enabled }) {
+                viewModel.setActiveTab(preferredTab)
+            }
+            quickAddOverrideKind = mappedKind
+            quickAddOpen = true
+        }
+        onConsumeWidgetQuickAdd()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.reminderFeedback.collect { message ->
@@ -160,7 +215,10 @@ fun ZenPlannerApp(
             simulatedPush != null -> viewModel.dismissSimulatedPush()
             remindersSheetOpen -> remindersSheetOpen = false
             updateSheetOpen -> updateSheetOpen = false
-            quickAddOpen -> quickAddOpen = false
+            quickAddOpen -> {
+                quickAddOpen = false
+                quickAddOverrideKind = null
+            }
             moreHubOpen -> moreHubOpen = false
             settingsOpen -> settingsOpen = false
             activeLongPressItem != null -> activeLongPressItem = null
@@ -403,7 +461,11 @@ fun ZenPlannerApp(
                         selectedNoteId = id
                         viewModel.setActiveTab(TabId.NOTES)
                     },
-                    onDismiss = { quickAddOpen = false }
+                    onDismiss = {
+                        quickAddOpen = false
+                        quickAddOverrideKind = null
+                    },
+                    initialKindOverride = quickAddOverrideKind
                 )
             }
 

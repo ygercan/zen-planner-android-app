@@ -44,6 +44,7 @@ import com.example.update.UpdateState
 import com.example.util.DateUtils
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
+import com.example.widget.ZenQuickWidgetProvider
 
 @Composable
 fun SettingsScreen(
@@ -73,6 +74,7 @@ fun SettingsScreen(
     var importExpanded by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     var backupFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var widgetPinFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     val saveBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -549,6 +551,185 @@ fun SettingsScreen(
                     Icon(Icons.Outlined.NotificationsActive, null, tint = colors.accentFitness, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Saatleri Düzenle ve Bildirim Test Et", color = colors.inkPrimary)
+                }
+            }
+        }
+
+        // 4.5 Home Screen Quick-Entry Widget Card
+        item(key = "settings_home_widget") {
+            val todayIso = DateUtils.getTodayIso()
+            val todayLog = state.dayLogs[todayIso] ?: com.example.model.DayLog()
+            val todayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
+            val doneTasksCount = todayTasks.count { it.done }
+
+            ZenCard(accentGlow = colors.accentWater) {
+                SectionHeaderRow(
+                    title = "Ana Ekran Widget'ı",
+                    badgeText = "4×2 Cam",
+                    accent = colors.accentWater,
+                    softAccent = colors.pastelSky
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Duvar kağıdınıza uyum sağlayan yarı şeffaf kart ile günlük özeti görün, tek dokunuşta Su +1 ekleyin veya hızlı kayıt açın.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted
+                )
+                Spacer(Modifier.height(12.dp))
+
+                // Mini semi-transparent glass widget live preview
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.surfaceSoft.copy(alpha = 0.78f),
+                    border = BorderStroke(1.dp, colors.border.copy(alpha = 0.85f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = DateUtils.formatTurkishLongDate(todayIso),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (todayTasks.isNotEmpty()) {
+                                        "$doneTasksCount/${todayTasks.size} görev • %${uiState.metrics.dailyPct} denge"
+                                    } else {
+                                        "Güne başlamak için hızlı ekle"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = colors.pastelSky.copy(alpha = 0.75f),
+                                border = BorderStroke(1.dp, colors.accentWater.copy(alpha = 0.25f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WaterDrop,
+                                        contentDescription = null,
+                                        tint = colors.accentWater,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "${todayLog.waterGlasses}/${state.waterGoal}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = "+1",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = colors.accentWater
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                Triple("Görev", Icons.Outlined.CheckCircle, colors.accentWork to colors.pastelSage),
+                                Triple("Harcama", Icons.Outlined.Payments, colors.accentPrivate to colors.pastelPeach),
+                                Triple("Not", Icons.Outlined.EditNote, colors.accentSelfCare to colors.pastelLavender),
+                                Triple("Alışkanlık", Icons.Outlined.LocalFireDepartment, colors.accentFitness to colors.pastelAmber)
+                            ).forEach { (label, icon, palette) ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = colors.cardSolid.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, colors.border.copy(alpha = 0.65f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.second),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = palette.first,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                            color = colors.inkPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val pinned = ZenQuickWidgetProvider.requestPinWidget(context)
+                        widgetPinFeedback = if (pinned) {
+                            "Ana ekrana ekleme penceresi açıldı." to true
+                        } else {
+                            "Başlatıcınız doğrudan eklemeyi desteklemiyor. Ana ekranda boş bir alana uzun basıp Widget'lar > Zen Planner yolunu izleyin." to false
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accentWater,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("pin_widget_button")
+                ) {
+                    Icon(Icons.Outlined.Widgets, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Ana Ekrana Widget Ekle",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                widgetPinFeedback?.let { (msg, isOk) ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isOk) colors.accentWork else colors.inkMuted
+                    )
                 }
             }
         }
