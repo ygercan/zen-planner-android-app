@@ -642,7 +642,7 @@ private fun CompactEmptyHintRow(
 
 @Composable
 private fun CollapsibleTaskList(
-    tasks: List<TaskItem>,
+    tasks: List<Task>,
     accent: Color,
     viewModel: PlannerViewModel,
     onDeletedWithUndo: (String) -> Unit,
