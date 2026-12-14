@@ -723,11 +723,69 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     // Modules, Goals & Settings
     fun toggleModuleEnabled(id: TabId) {
+        val currentState = _uiState.value
+        val currentModules = repository.normalizeModules(currentState.planner.modules)
+        val target = currentModules.firstOrNull { it.id == id } ?: return
+        if (target.enabled && currentModules.count { it.enabled } <= 1) return
+
+        val nextModules = repository.normalizeModules(
+            currentModules.map {
+                if (it.id == id) {
+                    val nextEnabled = !it.enabled
+                    it.copy(
+                        enabled = nextEnabled,
+                        showInBottomBar = if (nextEnabled) it.showInBottomBar else false
+                    )
+                } else {
+                    it
+                }
+            }
+        )
+        val fallbackTab = if (target.enabled && currentState.activeTab == id) {
+            nextModules.firstOrNull { it.enabled && it.showInBottomBar == true }?.id
+                ?: nextModules.firstOrNull { it.enabled }?.id
+        } else {
+            null
+        }
+        mutate(newTab = fallbackTab) { s ->
+            val list = repository.normalizeModules(s.modules)
+            val t = list.firstOrNull { it.id == id } ?: return@mutate s
+            if (t.enabled && list.count { it.enabled } <= 1) return@mutate s
+            repository.normalizeModules(
+                list.map {
+                    if (it.id == id) {
+                        val nextEnabled = !it.enabled
+                        it.copy(
+                            enabled = nextEnabled,
+                            showInBottomBar = if (nextEnabled) it.showInBottomBar else false
+                        )
+                    } else {
+                        it
+                    }
+                }
+            ).let { updated -> s.copy(modules = updated) }
+        }
+    }
+
+    fun toggleModuleBottomBar(id: TabId) {
         mutate { s ->
             val list = repository.normalizeModules(s.modules)
             val target = list.firstOrNull { it.id == id } ?: return@mutate s
-            if (target.enabled && list.count { it.enabled } <= 1) return@mutate s
-            s.copy(modules = list.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
+            if (!target.enabled) return@mutate s
+            val enabledCount = list.count { it.enabled }
+            val maxPinned = if (enabledCount > 4) 3 else 4
+            val currentPinned = list.count { it.enabled && it.showInBottomBar == true }
+            val nextPin = if (target.showInBottomBar == true) {
+                false
+            } else {
+                if (currentPinned >= maxPinned) return@mutate s
+                true
+            }
+            s.copy(
+                modules = list.map {
+                    if (it.id == id) it.copy(showInBottomBar = nextPin) else it
+                }
+            )
         }
     }
 

@@ -248,6 +248,11 @@ fun FrostedIconButton(
     }
 }
 
+private sealed interface DockDestination {
+    data class Module(val config: ModuleConfig) : DockDestination
+    data object More : DockDestination
+}
+
 @Composable
 fun FloatingFrostedBottomBar(
     primaryModules: List<ModuleConfig>,
@@ -256,11 +261,64 @@ fun FloatingFrostedBottomBar(
     isSecondaryActive: Boolean,
     onSelectTab: (TabId) -> Unit,
     onOpenMore: () -> Unit,
+    onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(30.dp)
+
+    val destinations = buildList {
+        primaryModules.forEach { add(DockDestination.Module(it)) }
+        if (hasSecondaryModules) add(DockDestination.More)
+    }
+    val splitIndex = destinations.size / 2
+    val leftDestinations = destinations.subList(0, splitIndex)
+    val rightDestinations = destinations.subList(splitIndex, destinations.size)
+
+    @Composable
+    fun RowScope.renderDestination(dest: DockDestination) {
+        when (dest) {
+            is DockDestination.Module -> {
+                val mod = dest.config
+                val selected = activeTab == mod.id
+                DockNavItem(
+                    label = mod.label,
+                    icon = tabIcon(mod.id),
+                    selected = selected,
+                    accentColor = tabAccent(mod.id, colors),
+                    pastelBg = tabPastelTint(mod.id, colors),
+                    showDot = false,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(mod.id)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("nav_tab_${mod.id.name.lowercase()}")
+                )
+            }
+            DockDestination.More -> {
+                val moreAccent = if (isSecondaryActive) tabAccent(activeTab, colors) else colors.accentSelfCare
+                val moreBg = if (isSecondaryActive) tabPastelTint(activeTab, colors) else colors.pastelLavender
+                DockNavItem(
+                    label = "Diğer",
+                    icon = Icons.Filled.GridView,
+                    selected = isSecondaryActive,
+                    accentColor = moreAccent,
+                    pastelBg = moreBg,
+                    showDot = isSecondaryActive,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenMore()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("nav_tab_more")
+                )
+            }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -293,48 +351,60 @@ fun FloatingFrostedBottomBar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                primaryModules.forEach { mod ->
-                    val selected = activeTab == mod.id
-                    val accent = tabAccent(mod.id, colors)
-                    val pastelBg = tabPastelTint(mod.id, colors)
-                    DockNavItem(
-                        label = mod.label,
-                        icon = tabIcon(mod.id),
-                        selected = selected,
-                        accentColor = accent,
-                        pastelBg = pastelBg,
-                        showDot = false,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(mod.id)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("nav_tab_${mod.id.name.lowercase()}")
-                    )
-                }
+                leftDestinations.forEach { renderDestination(it) }
 
-                if (hasSecondaryModules) {
-                    val moreAccent = if (isSecondaryActive) tabAccent(activeTab, colors) else colors.accentSelfCare
-                    val moreBg = if (isSecondaryActive) tabPastelTint(activeTab, colors) else colors.pastelLavender
-                    DockNavItem(
-                        label = "Diğer",
-                        icon = Icons.Filled.GridView,
-                        selected = isSecondaryActive,
-                        accentColor = moreAccent,
-                        pastelBg = moreBg,
-                        showDot = isSecondaryActive,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenMore()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("nav_tab_more")
-                    )
-                }
+                DockQuickAddButton(
+                    activeTab = activeTab,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onQuickAdd()
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .testTag("main_fab")
+                )
+
+                rightDestinations.forEach { renderDestination(it) }
             }
         }
+    }
+}
+
+@Composable
+private fun DockQuickAddButton(
+    activeTab: TabId,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ZenTheme.colors
+    val accent by animateColorAsState(tabAccent(activeTab, colors), label = "dock_fab_accent")
+    val shape = RoundedCornerShape(18.dp)
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .shadow(
+                elevation = 10.dp,
+                shape = shape,
+                ambientColor = accent.copy(alpha = 0.4f),
+                spotColor = accent.copy(alpha = 0.4f)
+            )
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(accent, accent.copy(alpha = 0.84f))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.45f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (activeTab == TabId.NOTES) Icons.Filled.EditNote else Icons.Filled.Add,
+            contentDescription = "Hızlı ekle",
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
@@ -396,49 +466,6 @@ private fun DockNavItem(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-fun ZenContextFab(
-    activeTab: TabId,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = ZenTheme.colors
-    val haptic = LocalHapticFeedback.current
-    val accent by animateColorAsState(tabAccent(activeTab, colors), label = "fab_accent")
-    val shape = RoundedCornerShape(22.dp)
-
-    Box(
-        modifier = modifier
-            .size(58.dp)
-            .shadow(
-                elevation = 14.dp,
-                shape = shape,
-                ambientColor = accent.copy(alpha = 0.45f),
-                spotColor = accent.copy(alpha = 0.45f)
-            )
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(accent, accent.copy(alpha = 0.84f))
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.4f), shape)
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .testTag("main_fab"),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = if (activeTab == TabId.NOTES) Icons.Filled.EditNote else Icons.Filled.Add,
-            contentDescription = "Hızlı ekle",
-            tint = Color.White,
-            modifier = Modifier.size(28.dp)
         )
     }
 }

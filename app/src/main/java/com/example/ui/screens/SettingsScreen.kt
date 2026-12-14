@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -64,7 +65,9 @@ fun SettingsScreen(
     val modules = state.modules
     val enabledModules = modules.filter { it.enabled }
     val enabledCount = enabledModules.size
-    val bottomBarIds = enabledModules.take(4).map { it.id }.toSet()
+    val bottomBarIds = enabledModules.filter { it.showInBottomBar == true }.map { it.id }.toSet()
+    val maxBottomBar = if (enabledCount > 4) 3 else 4
+    val bottomBarFull = bottomBarIds.size >= maxBottomBar
 
     var confirmClear by remember { mutableStateOf(false) }
     var importExpanded by remember { mutableStateOf(false) }
@@ -246,7 +249,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Kullanmadığınız modülleri kapatın veya sırasını değiştirin. İlk 4 aktif modül alt çubukta görünür.",
+                    text = "Alt çubukta ${bottomBarIds.size}/$maxBottomBar modül seçili. Hızlı ekle (+) alt çubuğun ortasındadır; diğer aktif modüller 'Diğer' menüsünde yer alır.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted
                 )
@@ -338,6 +341,56 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                     color = if (bottomBarIds.contains(mod.id)) accent else colors.inkMuted
                                 )
+                            }
+
+                            if (mod.enabled) {
+                                val isPinned = bottomBarIds.contains(mod.id)
+                                val canPinToggle = isPinned || !bottomBarFull
+                                Surface(
+                                    onClick = {
+                                        if (canPinToggle) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.toggleModuleBottomBar(mod.id)
+                                        }
+                                    },
+                                    enabled = canPinToggle,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isPinned) softTint else colors.cardSolid.copy(
+                                        alpha = if (canPinToggle) 1f else 0.45f
+                                    ),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isPinned) accent.copy(alpha = 0.5f) else colors.border.copy(
+                                            alpha = if (canPinToggle) 1f else 0.45f
+                                        )
+                                    ),
+                                    modifier = Modifier.testTag("module_bottom_bar_${mod.id.name.lowercase()}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = if (isPinned) "Alt çubuktan çıkar" else "Alt çubuğa ekle",
+                                            tint = if (isPinned) accent else colors.inkMuted.copy(
+                                                alpha = if (canPinToggle) 1f else 0.45f
+                                            ),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "Alt Bar",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = if (isPinned) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isPinned) accent else colors.inkMuted.copy(
+                                                alpha = if (canPinToggle) 1f else 0.45f
+                                            )
+                                        )
+                                    }
+                                }
                             }
 
                             Switch(

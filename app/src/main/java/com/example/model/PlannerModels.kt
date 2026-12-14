@@ -224,7 +224,8 @@ enum class ThemeMode(val label: String) {
 data class ModuleConfig(
     val id: TabId,
     val label: String,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val showInBottomBar: Boolean? = null
 )
 
 @Serializable

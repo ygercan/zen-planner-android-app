@@ -145,9 +145,9 @@ fun ZenPlannerApp(
     }
 
     val enabledModules = uiState.planner.modules.filter { it.enabled }
-    val primaryModules = enabledModules.take(4)
-    val secondaryModules = enabledModules.drop(4)
-    val homeTab = primaryModules.firstOrNull()?.id ?: TabId.TODAY
+    val primaryModules = enabledModules.filter { it.showInBottomBar == true }
+    val secondaryModules = enabledModules.filter { it.showInBottomBar != true }
+    val homeTab = primaryModules.firstOrNull()?.id ?: enabledModules.firstOrNull()?.id ?: TabId.TODAY
     val isSecondaryActive = secondaryModules.any { it.id == uiState.activeTab }
     val activeModuleLabel = uiState.planner.modules.firstOrNull { it.id == uiState.activeTab }?.label
         ?: uiState.activeTab.defaultLabel
@@ -297,24 +297,8 @@ fun ZenPlannerApp(
                 }
             }
 
-            // 3. Context-Aware Floating Action Button & Bottom Bar (hidden on full-screen Settings)
+            // 3. Bottom Bar with Centered Quick Add (hidden on full-screen Settings)
             if (!settingsOpen) {
-                ZenContextFab(
-                    activeTab = uiState.activeTab,
-                    onClick = {
-                        if (uiState.activeTab == TabId.NOTES) {
-                            val id = viewModel.createNote()
-                            selectedNoteId = id
-                        } else {
-                            quickAddOpen = true
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 18.dp, bottom = 84.dp)
-                )
-
                 FloatingFrostedBottomBar(
                     primaryModules = primaryModules,
                     activeTab = uiState.activeTab,
@@ -322,6 +306,14 @@ fun ZenPlannerApp(
                     isSecondaryActive = isSecondaryActive,
                     onSelectTab = { viewModel.setActiveTab(it) },
                     onOpenMore = { moreHubOpen = true },
+                    onQuickAdd = {
+                        if (uiState.activeTab == TabId.NOTES) {
+                            val id = viewModel.createNote()
+                            selectedNoteId = id
+                        } else {
+                            quickAddOpen = true
+                        }
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
@@ -345,13 +337,13 @@ fun ZenPlannerApp(
                 )
             }
 
-            // 5. Undo Snackbar Floating Above Dock & FAB (or bottom on Settings)
+            // 5. Undo Snackbar Floating Above Dock (or bottom on Settings)
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (settingsOpen) 24.dp else 148.dp, start = 16.dp, end = 16.dp)
+                    .padding(bottom = if (settingsOpen) 24.dp else 96.dp, start = 16.dp, end = 16.dp)
             ) { data ->
                 Surface(
                     shape = RoundedCornerShape(20.dp),

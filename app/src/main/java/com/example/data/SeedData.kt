@@ -14,8 +14,13 @@ object SeedData {
         TabId.FITNESS,
         TabId.HABITS,
         TabId.NOTES
-    ).map {
-        ModuleConfig(id = it, label = it.defaultLabel, enabled = true)
+    ).mapIndexed { index, tabId ->
+        ModuleConfig(
+            id = tabId,
+            label = tabId.defaultLabel,
+            enabled = true,
+            showInBottomBar = index < 3
+        )
     }
 
     fun createEmptyState(): PlannerState {

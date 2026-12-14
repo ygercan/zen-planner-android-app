@@ -77,20 +77,49 @@ class PlannerRepository(context: Context) {
 
     fun normalizeModules(list: List<ModuleConfig>): List<ModuleConfig> {
         if (list.isEmpty()) return SeedData.DEFAULT_MODULES
+        val isLegacy = list.none { it.showInBottomBar != null }
         val byId = SeedData.DEFAULT_MODULES.associateBy { it.id }
         val seen = mutableSetOf<TabId>()
         val result = mutableListOf<ModuleConfig>()
         for (item in list) {
             val def = byId[item.id]
             if (def != null && seen.add(item.id)) {
-                result.add(ModuleConfig(def.id, def.label, item.enabled))
+                result.add(
+                    ModuleConfig(
+                        id = def.id,
+                        label = def.label,
+                        enabled = item.enabled,
+                        showInBottomBar = item.showInBottomBar
+                    )
+                )
             }
         }
         for (def in SeedData.DEFAULT_MODULES) {
-            if (seen.add(def.id)) result.add(def)
+            if (seen.add(def.id)) {
+                result.add(def.copy(showInBottomBar = false))
+            }
         }
         if (result.none { it.enabled }) {
             result[0] = result[0].copy(enabled = true)
+        }
+        if (isLegacy) {
+            var pinned = 0
+            for (i in result.indices) {
+                val m = result[i]
+                val pin = m.enabled && pinned < 3
+                if (pin) pinned++
+                result[i] = m.copy(showInBottomBar = pin)
+            }
+            return result
+        }
+        val enabledCount = result.count { it.enabled }
+        val maxPinned = if (enabledCount > 4) 3 else 4
+        var pinned = 0
+        for (i in result.indices) {
+            val m = result[i]
+            val shouldPin = m.enabled && (m.showInBottomBar == true) && pinned < maxPinned
+            if (shouldPin) pinned++
+            result[i] = m.copy(showInBottomBar = shouldPin)
         }
         return result
     }
