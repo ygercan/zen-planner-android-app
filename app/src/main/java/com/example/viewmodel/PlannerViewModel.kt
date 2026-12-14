@@ -63,6 +63,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     private val _reminderFeedback = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val reminderFeedback: SharedFlow<String> = _reminderFeedback.asSharedFlow()
 
+    private val persistenceDispatcher = Dispatchers.IO.limitedParallelism(1)
     private var lastUndoSnapshot: PlannerState? = null
 
     init {
@@ -209,7 +210,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 lastUndoSnapshot = current.planner
             }
             val updatedState = transform(current.planner)
-            viewModelScope.launch(Dispatchers.IO) {
+            viewModelScope.launch(persistenceDispatcher) {
                 repository.saveState(updatedState)
                 ReminderNotificationHelper.syncAlarms(getApplication(), updatedState)
             }

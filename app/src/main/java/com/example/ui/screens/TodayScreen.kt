@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,11 +12,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -361,29 +363,20 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 if (workTasks.isEmpty()) {
-                    ZenEmptyState(
+                    CompactEmptyHintRow(
                         icon = Icons.Outlined.TaskAlt,
-                        title = "Bu gün için iş görevi yok",
-                        subtitle = "+ butonundan yeni görev ekleyebilirsin",
-                        accentColor = colors.accentWork,
-                        actionLabel = "Görev Ekle",
+                        text = "Bugün için iş görevi yok",
+                        accent = colors.accentWork,
                         onAction = onQuickAdd
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        workTasks.forEach { task ->
-                            SwipeableTaskRow(
-                                task = task,
-                                accent = colors.accentWork,
-                                onToggle = { viewModel.toggleTask(task.id) },
-                                onDelete = {
-                                    viewModel.deleteTask(task.id)
-                                    onDeletedWithUndo("Görev silindi")
-                                },
-                                onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
-                            )
-                        }
-                    }
+                    CollapsibleTaskList(
+                        tasks = workTasks,
+                        accent = colors.accentWork,
+                        viewModel = viewModel,
+                        onDeletedWithUndo = onDeletedWithUndo,
+                        onLongPress = onLongPress
+                    )
                 }
             }
         }
@@ -399,27 +392,20 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 if (privateTasks.isEmpty()) {
-                    ZenEmptyState(
+                    CompactEmptyHintRow(
                         icon = Icons.Outlined.FavoriteBorder,
-                        title = "Özel görev listesi ferah",
-                        subtitle = "Sağa kaydır tamamla, sola kaydır sil",
-                        accentColor = colors.accentPrivate
+                        text = "Özel görev listesi ferah",
+                        accent = colors.accentPrivate,
+                        onAction = onQuickAdd
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        privateTasks.forEach { task ->
-                            SwipeableTaskRow(
-                                task = task,
-                                accent = colors.accentPrivate,
-                                onToggle = { viewModel.toggleTask(task.id) },
-                                onDelete = {
-                                    viewModel.deleteTask(task.id)
-                                    onDeletedWithUndo("Görev silindi")
-                                },
-                                onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
-                            )
-                        }
-                    }
+                    CollapsibleTaskList(
+                        tasks = privateTasks,
+                        accent = colors.accentPrivate,
+                        viewModel = viewModel,
+                        onDeletedWithUndo = onDeletedWithUndo,
+                        onLongPress = onLongPress
+                    )
                 }
             }
         }
@@ -435,11 +421,11 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 if (planner.schedule.isEmpty()) {
-                    ZenEmptyState(
+                    CompactEmptyHintRow(
                         icon = Icons.Outlined.Schedule,
-                        title = "Program bloğu yok",
-                        subtitle = "+ butonuyla gününe zaman blokları ekle",
-                        accentColor = colors.accentWater
+                        text = "Zaman bloğu eklenmedi",
+                        accent = colors.accentWater,
+                        onAction = onQuickAdd
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -517,11 +503,11 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 if (planner.trackerChecks.isEmpty()) {
-                    ZenEmptyState(
+                    CompactEmptyHintRow(
                         icon = Icons.Outlined.CheckCircle,
-                        title = "Takipçi eklenmedi",
-                        subtitle = "Vitamin, yürüyüş veya esneme gibi kontroller ekle",
-                        accentColor = colors.accentSelfCare
+                        text = "Günlük takipçi eklenmedi",
+                        accent = colors.accentSelfCare,
+                        onAction = onQuickAdd
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -606,6 +592,135 @@ fun TodayScreen(
                                 color = colors.accentPrivate
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactEmptyHintRow(
+    icon: ImageVector,
+    text: String,
+    accent: Color,
+    onAction: (() -> Unit)? = null
+) {
+    val colors = ZenTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surfaceSoft.copy(alpha = 0.65f))
+            .then(if (onAction != null) Modifier.clickable(onClick = onAction) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent.copy(alpha = 0.8f),
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+            modifier = Modifier.weight(1f)
+        )
+        if (onAction != null) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = "Ekle",
+                tint = accent,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleTaskList(
+    tasks: List<TaskItem>,
+    accent: Color,
+    viewModel: PlannerViewModel,
+    onDeletedWithUndo: (String) -> Unit,
+    onLongPress: (LongPressItem) -> Unit
+) {
+    val colors = ZenTheme.colors
+    val activeTasks = tasks.filter { !it.done }
+    val doneTasks = tasks.filter { it.done }
+    var showCompleted by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (activeTasks.isEmpty() && doneTasks.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceSoft.copy(alpha = 0.6f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Outlined.TaskAlt, null, tint = accent, modifier = Modifier.size(16.dp))
+                Text(
+                    text = "Tüm görevler tamamlandı",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = colors.inkMuted
+                )
+            }
+        } else {
+            activeTasks.forEach { task ->
+                SwipeableTaskRow(
+                    task = task,
+                    accent = accent,
+                    onToggle = { viewModel.toggleTask(task.id) },
+                    onDelete = {
+                        viewModel.deleteTask(task.id)
+                        onDeletedWithUndo("Görev silindi")
+                    },
+                    onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
+                )
+            }
+        }
+
+        if (doneTasks.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { showCompleted = !showCompleted }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Tamamlananlar (${doneTasks.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkMuted
+                )
+                Icon(
+                    imageVector = if (showCompleted) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = colors.inkMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            AnimatedVisibility(visible = showCompleted) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    doneTasks.forEach { task ->
+                        SwipeableTaskRow(
+                            task = task,
+                            accent = accent,
+                            onToggle = { viewModel.toggleTask(task.id) },
+                            onDelete = {
+                                viewModel.deleteTask(task.id)
+                                onDeletedWithUndo("Görev silindi")
+                            },
+                            onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
+                        )
                     }
                 }
             }

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,6 +40,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.update.AppUpdateManager
 import com.example.update.UpdateState
+import com.example.util.DateUtils
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 
@@ -66,6 +70,40 @@ fun SettingsScreen(
     var importExpanded by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     var backupFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    val saveBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(viewModel.exportJsonString().toByteArray(Charsets.UTF_8))
+                }
+                backupFeedback = "Yedek .json dosyası olarak kaydedildi." to true
+            } catch (_: Exception) {
+                backupFeedback = "Dosya kaydedilemedi." to false
+            }
+        }
+    }
+
+    val openBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                if (!raw.isNullOrBlank() && viewModel.importJsonString(raw)) {
+                    importText = ""
+                    importExpanded = false
+                    backupFeedback = "Yedek dosyası başarıyla geri yüklendi." to true
+                } else {
+                    backupFeedback = "Seçilen dosya geçerli bir Zen Planner yedeği değil." to false
+                }
+            } catch (_: Exception) {
+                backupFeedback = "Dosya okunamadı." to false
+            }
+        }
+    }
 
     val defaultRepo = state.githubRepo.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
     var repoInput by remember(defaultRepo) { mutableStateOf(defaultRepo) }
@@ -486,7 +524,7 @@ fun SettingsScreen(
                     Button(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onExportJson()
+                            saveBackupLauncher.launch("zen-planner-yedek-${DateUtils.getTodayIso()}.json")
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -496,11 +534,52 @@ fun SettingsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .testTag("backup_save_file_btn")
+                    ) {
+                        Icon(Icons.Outlined.SaveAlt, null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Dosyaya Kaydet", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onExportJson()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
                             .testTag("backup_export_btn")
                     ) {
                         Icon(Icons.Outlined.FileUpload, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Yedek Paylaş", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Paylaş", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            backupFeedback = null
+                            openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("backup_open_file_btn")
+                    ) {
+                        Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Dosyadan Yükle", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = {
@@ -532,13 +611,13 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(44.dp)
                         .testTag("backup_import_toggle_btn")
                 ) {
                     Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (importExpanded) "Geri Yükleme Alanını Gizle" else "JSON Yedekten Geri Yükle",
+                        if (importExpanded) "Metin Alanını Gizle" else "JSON Metni Yapıştırarak Yükle",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
