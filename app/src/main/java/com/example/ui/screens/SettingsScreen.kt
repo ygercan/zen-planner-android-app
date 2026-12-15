@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.R
 import com.example.model.ThemeMode
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
@@ -102,7 +103,7 @@ fun SettingsScreen(
                     importExpanded = false
                     backupFeedback = "Yedek dosyası başarıyla geri yüklendi." to true
                 } else {
-                    backupFeedback = "Seçilen dosya geçerli bir Zen Planner yedeği değil." to false
+                    backupFeedback = "Seçilen dosya geçerli bir yedek değil." to false
                 }
             } catch (_: Exception) {
                 backupFeedback = "Dosya okunamadı." to false
@@ -211,7 +212,7 @@ fun SettingsScreen(
                         }
                         Column {
                             Text(
-                                text = "ZEN PLANNER KONTROL MERKEZİ",
+                                text = "KONTROL MERKEZİ",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.inkMuted
                             )
@@ -472,6 +473,28 @@ fun SettingsScreen(
                     )
                 }
 
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SettingsGoalStepperCard(
+                        label = "Gün Doğumu",
+                        valueText = formatMinutesAsClock(state.dayStartMinutes),
+                        onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes - 30, state.dayEndMinutes) },
+                        onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes + 30, state.dayEndMinutes) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SettingsGoalStepperCard(
+                        label = "Gün Batımı",
+                        valueText = formatMinutesAsClock(state.dayEndMinutes),
+                        onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes - 30) },
+                        onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes + 30) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Spacer(Modifier.height(12.dp))
 
                 Row(
@@ -701,7 +724,7 @@ fun SettingsScreen(
                         widgetPinFeedback = if (pinned) {
                             "Ana ekrana ekleme penceresi açıldı." to true
                         } else {
-                            "Başlatıcınız doğrudan eklemeyi desteklemiyor. Ana ekranda boş bir alana uzun basıp Widget'lar > Zen Planner yolunu izleyin." to false
+                            "Başlatıcınız doğrudan eklemeyi desteklemiyor. Ana ekranda boş bir alana uzun basıp Widget'lar > ${context.getString(R.string.app_name)} yolunu izleyin." to false
                         }
                     },
                     shape = RoundedCornerShape(14.dp),

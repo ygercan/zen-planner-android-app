@@ -132,7 +132,7 @@ fun MobileTopBar(
                 Text(
                     text = when {
                         isSettingsOpen -> "Ayarlar"
-                        activeTab == TabId.TODAY -> "Zen Planner"
+                        activeTab == TabId.TODAY -> greetingForMinute(currentMinuteOfDay())
                         else -> activeLabel
                     },
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),

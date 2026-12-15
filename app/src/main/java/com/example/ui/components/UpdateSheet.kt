@@ -23,10 +23,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.R
 import com.example.ui.theme.ZenTheme
 import com.example.update.AppUpdateManager
 import com.example.update.ReleaseInfo
@@ -267,8 +269,9 @@ fun UpdateDetailSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Outlined.Security, null, tint = colors.accentFitness)
+                                val appName = stringResource(R.string.app_name)
                                 Text(
-                                    text = "Android ayarlarından Zen Planner için 'Bu kaynaktan izin ver' seçeneğini açın, ardından 'Yükleyiciyi Aç' butonuna dokunun.",
+                                    text = "Android ayarlarından $appName için 'Bu kaynaktan izin ver' seçeneğini açın, ardından 'Yükleyiciyi Aç' butonuna dokunun.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.inkPrimary
                                 )

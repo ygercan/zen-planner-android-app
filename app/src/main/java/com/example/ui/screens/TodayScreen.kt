@@ -178,39 +178,18 @@ fun TodayScreen(
                         }
                     }
 
-                    // Frosted Dot-Grid Hero Balance Card
+                    // Animated Sun/Moon Horizon Hero Card
+                    val isDayWindow = currentMinuteOfDay() in planner.dayStartMinutes until planner.dayEndMinutes
                     ZenCard(
                         padding = PaddingValues(18.dp),
-                        accentGlow = colors.accentWork,
+                        accentGlow = if (isDayWindow) colors.solarAmber else colors.lunarIndigo,
                         showDotGrid = true
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "GÜNLÜK DENGE",
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                                    color = colors.inkMuted
-                                )
-                                Text(
-                                    text = "%${uiState.metrics.dailyPct}",
-                                    style = MaterialTheme.typography.displayLarge,
-                                    color = colors.inkPrimary
-                                )
-                                Text(
-                                    text = "← Gün değiştirmek için kaydır →",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkMuted
-                                )
-                            }
-                            ZenStonesCanvas(percentage = uiState.metrics.dailyPct)
-                        }
+                        DayArcHeroSection(
+                            dailyPct = uiState.metrics.dailyPct,
+                            dayStartMinutes = planner.dayStartMinutes,
+                            dayEndMinutes = planner.dayEndMinutes
+                        )
 
                         Spacer(Modifier.height(14.dp))
 
@@ -229,6 +208,14 @@ fun TodayScreen(
                                 onNavigate(TabId.FITNESS)
                             }
                         }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            text = "← Gün değiştirmek için kaydır • Önizleme için yaya dokun →",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkMuted
+                        )
                     }
                 }
             }

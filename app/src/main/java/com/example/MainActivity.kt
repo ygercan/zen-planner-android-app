@@ -28,6 +28,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.R
 import com.example.model.GroceryListId
 import com.example.model.TabId
 import com.example.ui.components.*
@@ -388,7 +389,7 @@ fun ZenPlannerApp(
                     onOpenReminders = { remindersSheetOpen = true },
                     onOpenUpdateSheet = { updateSheetOpen = true },
                     onExportJson = {
-                        shareText("Zen Planner JSON Yedek", viewModel.exportJsonString())
+                        shareText("${context.getString(R.string.app_name)} JSON Yedek", viewModel.exportJsonString())
                     },
                     onBack = { settingsOpen = false }
                 )

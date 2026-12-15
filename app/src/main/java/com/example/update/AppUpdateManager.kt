@@ -226,7 +226,7 @@ object AppUpdateManager {
             ReleaseInfo(
                 tagName = dto.tagName,
                 versionName = normalizeVersion(dto.tagName),
-                title = dto.name?.takeIf { it.isNotBlank() } ?: "Zen Planner ${dto.tagName}",
+                title = dto.name?.takeIf { it.isNotBlank() } ?: "Sürüm ${dto.tagName}",
                 releaseNotes = dto.body?.trim()?.takeIf { it.isNotBlank() }
                     ?: "Yeni sürüm iyileştirmeleri ve hata düzeltmeleri içerir.",
                 apkDownloadUrl = apkAsset.browserDownloadUrl,

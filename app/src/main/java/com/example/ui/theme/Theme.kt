@@ -53,8 +53,11 @@ data class ZenColors(
     val pastelLavender: Color,
     val pastelSky: Color,
     val pastelAmber: Color,
-    val stoneInactiveFill: Color,
-    val stoneInactiveStroke: Color
+    val solarGold: Color,
+    val solarAmber: Color,
+    val lunarSilver: Color,
+    val lunarIndigo: Color,
+    val horizonLine: Color
 )
 
 @Immutable
@@ -68,135 +71,141 @@ data class ModuleMoodPalette(
 
 val LightZenColors = ZenColors(
     isDark = false,
-    canvas = Color(0xFFF6F4F9),
-    card = Color(0xD6FFFFFF),
+    canvas = Color(0xFFFAF6F0),
+    card = Color(0xDEFFFFFF),
     cardSolid = Color(0xFFFFFFFF),
-    dockGlass = Color(0xEBFFFFFF),
-    sheetSurface = Color(0xF7FAF8FD),
-    cardRimLight = Color(0xF2FFFFFF),
-    cardRimDark = Color(0x183A334A),
-    cardShadow = Color(0x1E6C6182),
-    subtle = Color(0xFFECE8F2),
-    surfaceSoft = Color(0xB8F3EFF8),
-    inkPrimary = Color(0xFF1F1D26),
-    inkMuted = Color(0xFF726D7E),
-    border = Color(0x1A3A334A),
-    pillActiveBg = Color(0xFF23202C),
-    pillActiveText = Color(0xFFFFFFFF),
-    accentWork = Color(0xFF4F8E6E),
-    accentPrivate = Color(0xFFDB7C6B),
-    accentSelfCare = Color(0xFF8C7AC9),
-    accentFitness = Color(0xFFD69445),
-    accentWater = Color(0xFF5695BC),
-    accentFinance = Color(0xFF4F8D81),
-    dangerSoft = Color(0xFFFDECE9),
-    workSoft = Color(0xFFE7F5EE),
-    pastelSage = Color(0xFFDDF2E7),
-    pastelPeach = Color(0xFFFDE6DF),
-    pastelLavender = Color(0xFFEBE4FA),
-    pastelSky = Color(0xFFDEF0FA),
-    pastelAmber = Color(0xFFFCF0DB),
-    stoneInactiveFill = Color(0xFFEAE6F0),
-    stoneInactiveStroke = Color(0xFFDAD4E3)
+    dockGlass = Color(0xEEFFFDF9),
+    sheetSurface = Color(0xFAFCF9F4),
+    cardRimLight = Color(0xF5FFFFFF),
+    cardRimDark = Color(0x185C4B3B),
+    cardShadow = Color(0x1C8A6D4F),
+    subtle = Color(0xFFF0E9DF),
+    surfaceSoft = Color(0xC2F5EFE6),
+    inkPrimary = Color(0xFF1E1B18),
+    inkMuted = Color(0xFF6F675E),
+    border = Color(0x1C5C4B3B),
+    pillActiveBg = Color(0xFF231F1B),
+    pillActiveText = Color(0xFFFFFCF7),
+    accentWork = Color(0xFF3A7D62),
+    accentPrivate = Color(0xFFD46A4C),
+    accentSelfCare = Color(0xFF9C6B8E),
+    accentFitness = Color(0xFFD98A2B),
+    accentWater = Color(0xFF3E82A8),
+    accentFinance = Color(0xFF2F7D73),
+    dangerSoft = Color(0xFFFCEAE5),
+    workSoft = Color(0xFFE3F2EB),
+    pastelSage = Color(0xFFDDF0E7),
+    pastelPeach = Color(0xFFFCE5DC),
+    pastelLavender = Color(0xFFF4E6EE),
+    pastelSky = Color(0xFFDDF0F8),
+    pastelAmber = Color(0xFFFDF0D7),
+    solarGold = Color(0xFFF4B649),
+    solarAmber = Color(0xFFDF7934),
+    lunarSilver = Color(0xFFDCE7FF),
+    lunarIndigo = Color(0xFF4D64A3),
+    horizonLine = Color(0x337A6855)
 )
 
 val DarkZenColors = ZenColors(
     isDark = true,
-    canvas = Color(0xFF121118),
-    card = Color(0xC9211F2B),
-    cardSolid = Color(0xFF242230),
-    dockGlass = Color(0xE0242130),
-    sheetSurface = Color(0xF51C1A25),
-    cardRimLight = Color(0x2BFFFFFF),
+    canvas = Color(0xFF0F131D),
+    card = Color(0xCC181E2E),
+    cardSolid = Color(0xFF1C2335),
+    dockGlass = Color(0xE6192030),
+    sheetSurface = Color(0xF7141926),
+    cardRimLight = Color(0x2BDFE9FF),
     cardRimDark = Color(0x0EFFFFFF),
-    cardShadow = Color(0x4D04030A),
-    subtle = Color(0xFF2D2A3A),
-    surfaceSoft = Color(0xB8292636),
-    inkPrimary = Color(0xFFF4F2F9),
-    inkMuted = Color(0xFFA7A1B8),
-    border = Color(0x22FFFFFF),
-    pillActiveBg = Color(0xFF3E3A50),
-    pillActiveText = Color(0xFFF7F5FC),
-    accentWork = Color(0xFF76BA94),
-    accentPrivate = Color(0xFFEC9484),
-    accentSelfCare = Color(0xFFB3A2EC),
-    accentFitness = Color(0xFFEBB469),
-    accentWater = Color(0xFF79B9DF),
-    accentFinance = Color(0xFF74B8AA),
-    dangerSoft = Color(0xFF3B2425),
-    workSoft = Color(0xFF20342A),
-    pastelSage = Color(0xFF20362B),
-    pastelPeach = Color(0xFF3B2625),
-    pastelLavender = Color(0xFF2D2642),
-    pastelSky = Color(0xFF1F313E),
-    pastelAmber = Color(0xFF382E1E),
-    stoneInactiveFill = Color(0xFF2B2836),
-    stoneInactiveStroke = Color(0xFF3D394C)
+    cardShadow = Color(0x59040710),
+    subtle = Color(0xFF252E44),
+    surfaceSoft = Color(0xB821293D),
+    inkPrimary = Color(0xFFF4F1EA),
+    inkMuted = Color(0xFF9BA6BF),
+    border = Color(0x24CBD8F6),
+    pillActiveBg = Color(0xFF2F3B57),
+    pillActiveText = Color(0xFFF7F5F0),
+    accentWork = Color(0xFF66B896),
+    accentPrivate = Color(0xFFEB8B70),
+    accentSelfCare = Color(0xFFD196BE),
+    accentFitness = Color(0xFFF2B657),
+    accentWater = Color(0xFF6DB4DC),
+    accentFinance = Color(0xFF5FB8AC),
+    dangerSoft = Color(0xFF3A2324),
+    workSoft = Color(0xFF1B332C),
+    pastelSage = Color(0xFF1B352D),
+    pastelPeach = Color(0xFF3A2624),
+    pastelLavender = Color(0xFF332333),
+    pastelSky = Color(0xFF1A2F3F),
+    pastelAmber = Color(0xFF3A2E1B),
+    solarGold = Color(0xFFF7C96B),
+    solarAmber = Color(0xFFEA8E48),
+    lunarSilver = Color(0xFFE1EBFF),
+    lunarIndigo = Color(0xFF7B94D6),
+    horizonLine = Color(0x3DCBD8F6)
 )
 
 fun moduleMoodPalette(tab: TabId, colors: ZenColors): ModuleMoodPalette {
     val dark = colors.isDark
     return when (tab) {
         TabId.TODAY -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF47376E) else Color(0xFFDCD0FF),
-            blob2 = if (dark) Color(0xFF284B43) else Color(0xFFC5EBD9),
-            blob3 = if (dark) Color(0xFF5A3736) else Color(0xFFFFD8CC),
-            accent = colors.accentWork,
-            softAccent = colors.pastelSage
+            blob1 = if (dark) Color(0xFF263559) else Color(0xFFFFE5BD),
+            blob2 = if (dark) Color(0xFF473326) else Color(0xFFFBD8C5),
+            blob3 = if (dark) Color(0xFF1D3E39) else Color(0xFFCDE9DC),
+            accent = colors.solarAmber,
+            softAccent = colors.pastelAmber
         )
         TabId.WORK -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF234A3C) else Color(0xFFC0EAD4),
-            blob2 = if (dark) Color(0xFF233E52) else Color(0xFFC7E7FA),
-            blob3 = if (dark) Color(0xFF3B365C) else Color(0xFFE2DBFC),
+            blob1 = if (dark) Color(0xFF1B3E36) else Color(0xFFC8EBD9),
+            blob2 = if (dark) Color(0xFF1D3348) else Color(0xFFCFE8F7),
+            blob3 = if (dark) Color(0xFF383024) else Color(0xFFF8E8CE),
             accent = colors.accentWork,
             softAccent = colors.pastelSage
         )
         TabId.CALENDAR -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF26405C) else Color(0xFFC4E4FF),
-            blob2 = if (dark) Color(0xFF453366) else Color(0xFFE0D2FF),
-            blob3 = if (dark) Color(0xFF254846) else Color(0xFFC8EFE7),
+            blob1 = if (dark) Color(0xFF1E3752) else Color(0xFFC8E4F8),
+            blob2 = if (dark) Color(0xFF2A3256) else Color(0xFFE6E4F5),
+            blob3 = if (dark) Color(0xFF1D403D) else Color(0xFFCFECE5),
             accent = colors.accentWater,
             softAccent = colors.pastelSky
         )
         TabId.FINANCE -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF214B46) else Color(0xFFBFECE2),
-            blob2 = if (dark) Color(0xFF4B3D24) else Color(0xFFFCE6BE),
-            blob3 = if (dark) Color(0xFF2A3E58) else Color(0xFFCCE4FA),
+            blob1 = if (dark) Color(0xFF193F3C) else Color(0xFFC5EAE2),
+            blob2 = if (dark) Color(0xFF433520) else Color(0xFFFBE4BE),
+            blob3 = if (dark) Color(0xFF21344B) else Color(0xFFD2E5F6),
             accent = colors.accentFinance,
             softAccent = colors.pastelSage
         )
         TabId.GROCERIES -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF2A4E3B) else Color(0xFFC8EED8),
-            blob2 = if (dark) Color(0xFF544326) else Color(0xFFFFE7C2),
-            blob3 = if (dark) Color(0xFF573837) else Color(0xFFFEDBD2),
+            blob1 = if (dark) Color(0xFF1F4232) else Color(0xFFCCEBD8),
+            blob2 = if (dark) Color(0xFF463722) else Color(0xFFFCE6C3),
+            blob3 = if (dark) Color(0xFF472E28) else Color(0xFFFBDAD0),
             accent = colors.accentWork,
             softAccent = colors.pastelSage
         )
         TabId.SELFCARE -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF4A356E) else Color(0xFFE0D1FF),
-            blob2 = if (dark) Color(0xFF5A3548) else Color(0xFFFFD4E5),
-            blob3 = if (dark) Color(0xFF284259) else Color(0xFFCEE9FA),
+            blob1 = if (dark) Color(0xFF3D283A) else Color(0xFFF5D8E6),
+            blob2 = if (dark) Color(0xFF4A312D) else Color(0xFFFCE0D4),
+            blob3 = if (dark) Color(0xFF1E374C) else Color(0xFFD4EAF8),
             accent = colors.accentSelfCare,
             softAccent = colors.pastelLavender
         )
         TabId.FITNESS -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF573E23) else Color(0xFFFFE0B8),
-            blob2 = if (dark) Color(0xFF5A3430) else Color(0xFFFFD2C7),
-            blob3 = if (dark) Color(0xFF26493E) else Color(0xFFC9EEDB),
+            blob1 = if (dark) Color(0xFF4C351E) else Color(0xFFFFDFB5),
+            blob2 = if (dark) Color(0xFF4B2B25) else Color(0xFFFCD2C5),
+            blob3 = if (dark) Color(0xFF1E4035) else Color(0xFFCCEBD9),
             accent = colors.accentFitness,
             softAccent = colors.pastelAmber
         )
         TabId.HABITS -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF264940) else Color(0xFFC6EFDF),
-            blob2 = if (dark) Color(0xFF433468) else Color(0xFFDFD2FF),
-            blob3 = if (dark) Color(0xFF524024) else Color(0xFFFDE8C4),
+            blob1 = if (dark) Color(0xFF1D3E38) else Color(0xFFCAEBE0),
+            blob2 = if (dark) Color(0xFF3E3122) else Color(0xFFFCE4C4),
+            blob3 = if (dark) Color(0xFF23334F) else Color(0xFFD6E7F9),
             accent = colors.accentWork,
             softAccent = colors.pastelSage
         )
         TabId.NOTES -> ModuleMoodPalette(
-            blob1 = if (dark) Color(0xFF443963) else Color(0xFFE3DAFA),
-            blob2 = if (dark) Color(0xFF4F3E2D) else Color(0xFFFCE8D5),
-            blob3 = if (dark) Color(0xFF294154) else Color(0xFFD1E8FA),
+            blob1 = if (dark) Color(0xFF3C3328) else Color(0xFFF9E9D2),
+            blob2 = if (dark) Color(0xFF342736) else Color(0xFFF3DEE8),
+            blob3 = if (dark) Color(0xFF1E3449) else Color(0xFFD4E7F7),
             accent = colors.accentSelfCare,
             softAccent = colors.pastelLavender
         )

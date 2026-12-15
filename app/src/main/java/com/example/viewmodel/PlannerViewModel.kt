@@ -810,6 +810,17 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setDaylightWindow(startMinutes: Int, endMinutes: Int) {
+        val safeStart = startMinutes.coerceIn(240, 660)
+        val safeEnd = endMinutes.coerceIn(safeStart + 240, 1380)
+        mutate { s ->
+            s.copy(
+                dayStartMinutes = safeStart,
+                dayEndMinutes = safeEnd
+            )
+        }
+    }
+
     fun toggleFinanceCardOnToday() {
         mutate { s -> s.copy(showFinanceCardOnToday = !s.showFinanceCardOnToday) }
     }
@@ -830,6 +841,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 modules = prev.modules,
                 waterGoal = prev.waterGoal,
                 weeklyWorkoutGoal = prev.weeklyWorkoutGoal,
+                dayStartMinutes = prev.dayStartMinutes,
+                dayEndMinutes = prev.dayEndMinutes,
                 showFinanceCardOnToday = prev.showFinanceCardOnToday,
                 githubRepo = prev.githubRepo,
                 autoCheckUpdates = prev.autoCheckUpdates,

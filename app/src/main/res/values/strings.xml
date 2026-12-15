@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Zen Planner</string>
+    <string name="app_name">Gün Akışı</string>
     <string name="app_subtitle">Kişisel Yaşam Merkezi</string>
     <string name="nav_settings">Ayarlar</string>
     <string name="nav_theme">Tema Değiştir</string>
@@ -10,6 +10,6 @@
     <string name="action_delete">Sil</string>
     <string name="action_edit">Düzenle</string>
     <string name="action_close">Kapat</string>
-    <string name="widget_label">Zen Planner — Hızlı Giriş</string>
+    <string name="widget_label">Gün Akışı — Hızlı Giriş</string>
     <string name="widget_description">Günlük özet, tek dokunuşla Su +1 ve hızlı görev, harcama, not, alışkanlık girişi.</string>
 </resources>
