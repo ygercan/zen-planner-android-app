@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -26,17 +25,12 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -393,109 +387,3 @@ fun ZenPillButton(
     }
 }
 
-private data class StoneSpec(
-    val threshold: Int,
-    val activeFill: Color,
-    val activeStroke: Color,
-    val left: Float,
-    val top: Float,
-    val width: Float,
-    val height: Float,
-    val hlCx: Float,
-    val hlCy: Float,
-    val hlRx: Float,
-    val hlRy: Float
-)
-
-private val ZEN_STONES = listOf(
-    StoneSpec(15, Color(0xFFD9D0E3), Color(0xFFC4B9D1), 36f, 104f, 108f, 38f, 74f, 115f, 18f, 3.5f),
-    StoneSpec(35, Color(0xFFA9CCE0), Color(0xFF90B8CE), 48f, 74f, 84f, 33f, 77f, 83f, 14f, 3f),
-    StoneSpec(55, Color(0xFFF0C2A8), Color(0xFFDFA98C), 58f, 48f, 64f, 28f, 79f, 56f, 11f, 2.5f),
-    StoneSpec(75, Color(0xFFE49582), Color(0xFFD07E6A), 66f, 25f, 48f, 25f, 82f, 32f, 8f, 2f),
-    StoneSpec(92, Color(0xFF6DA686), Color(0xFF569070), 73f, 6f, 34f, 20f, 84f, 11.5f, 5.5f, 1.5f)
-)
-
-@Composable
-fun ZenStonesCanvas(
-    percentage: Int,
-    modifier: Modifier = Modifier
-) {
-    val colors = ZenTheme.colors
-    val animatedAlphas = ZEN_STONES.mapIndexed { idx, spec ->
-        val lit = percentage >= spec.threshold
-        animateFloatAsState(
-            targetValue = if (lit) 1f else (0.68f - idx * 0.06f).coerceAtLeast(0.4f),
-            animationSpec = tween(450),
-            label = "stone_alpha_$idx"
-        ).value
-    }
-    val animatedFills = ZEN_STONES.mapIndexed { idx, spec ->
-        val lit = percentage >= spec.threshold
-        animateColorAsState(
-            targetValue = if (lit) spec.activeFill else colors.stoneInactiveFill,
-            animationSpec = tween(450),
-            label = "stone_fill_$idx"
-        ).value
-    }
-    val animatedStrokes = ZEN_STONES.mapIndexed { idx, spec ->
-        val lit = percentage >= spec.threshold
-        animateColorAsState(
-            targetValue = if (lit) spec.activeStroke else colors.stoneInactiveStroke,
-            animationSpec = tween(450),
-            label = "stone_stroke_$idx"
-        ).value
-    }
-    val animatedOffsets = ZEN_STONES.mapIndexed { idx, spec ->
-        val lit = percentage >= spec.threshold
-        animateDpAsState(
-            targetValue = if (lit || idx == 0) 0.dp else (idx + 2).dp,
-            animationSpec = tween(450),
-            label = "stone_offset_$idx"
-        ).value
-    }
-
-    Canvas(
-        modifier = modifier
-            .size(width = 148.dp, height = 126.dp)
-            .semantics { contentDescription = "Günlük denge yüzde $percentage" }
-    ) {
-        val sx = size.width / 180f
-        val sy = size.height / 155f
-
-        drawOval(
-            color = colors.inkPrimary.copy(alpha = 0.08f),
-            topLeft = Offset(36f * sx, 138.5f * sy),
-            size = Size(108f * sx, 11f * sy)
-        )
-
-        ZEN_STONES.forEachIndexed { idx, spec ->
-            val dy = animatedOffsets[idx].toPx() * 0.6f
-            val alpha = animatedAlphas[idx]
-            val l = spec.left * sx
-            val t = spec.top * sy + dy
-            val w = spec.width * sx
-            val h = spec.height * sy
-
-            val path = Path().apply {
-                moveTo(l, t + h * 0.56f)
-                cubicTo(l, t + h * 0.14f, l + w * 0.22f, t, l + w * 0.5f, t)
-                cubicTo(l + w * 0.78f, t, l + w, t + h * 0.14f, l + w, t + h * 0.56f)
-                cubicTo(l + w, t + h * 0.88f, l + w * 0.78f, t + h, l + w * 0.5f, t + h)
-                cubicTo(l + w * 0.22f, t + h, l, t + h * 0.88f, l, t + h * 0.56f)
-                close()
-            }
-
-            drawPath(path = path, color = animatedFills[idx].copy(alpha = alpha))
-            drawPath(
-                path = path,
-                color = animatedStrokes[idx].copy(alpha = alpha),
-                style = Stroke(width = 1.4f * sx)
-            )
-            drawOval(
-                color = Color.White.copy(alpha = 0.38f * alpha),
-                topLeft = Offset((spec.hlCx - spec.hlRx) * sx, (spec.hlCy - spec.hlRy) * sy + dy),
-                size = Size((spec.hlRx * 2f) * sx, (spec.hlRy * 2f) * sy)
-            )
-        }
-    }
-}

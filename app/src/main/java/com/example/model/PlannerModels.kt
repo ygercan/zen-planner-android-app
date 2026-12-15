@@ -267,7 +267,9 @@ data class PlannerState(
     val unlockedHabitBadges: List<String> = emptyList(),
     val remindersEnabled: Boolean = true,
     val dailyTaskReminderTime: String = "09:30",
-    val dailyHabitReminderTime: String = "20:30"
+    val dailyHabitReminderTime: String = "20:30",
+    val dayStartMinutes: Int = 390,
+    val dayEndMinutes: Int = 1170
 )
 
 data class PlannerMetrics(

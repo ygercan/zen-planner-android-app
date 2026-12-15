@@ -53,7 +53,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "İmza veya paket çakışması: Telefonunuzdaki mevcut Zen Planner farklı bir anahtarla imzalanmış. Ayarlar > Yedek Paylaş ile verinizi yedekleyip mevcut uygulamayı kaldırdıktan sonra yeni sürümü kurabilirsiniz."
+                        "İmza veya paket çakışması: Telefonunuzdaki mevcut uygulama farklı bir anahtarla imzalanmış. Ayarlar > Yedek Paylaş ile verinizi yedekleyip mevcut uygulamayı kaldırdıktan sonra yeni sürümü kurabilirsiniz."
                     )
                 )
             }
