@@ -60,7 +60,7 @@ fun HabitsScreen(
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
     val habits = uiState.planner.habits
-    val todayIso = DateUtils.getTodayIso()
+    val todayIso = uiState.todayIso
     val currentWeekDays = DateUtils.getWeekDays(todayIso)
     val todayIdx = DateUtils.getDayOfWeekIndex(todayIso)
 

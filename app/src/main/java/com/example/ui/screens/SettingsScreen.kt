@@ -781,7 +781,7 @@ fun SettingsScreen(
                     Button(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            saveBackupLauncher.launch("zen-planner-yedek-${DateUtils.getTodayIso()}.json")
+                            saveBackupLauncher.launch("gun-akisi-yedek-${DateUtils.getTodayIso()}.json")
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(

@@ -2,7 +2,9 @@ package com.example.util
 
 import com.example.model.WeekDayInfo
 import java.util.Calendar
+import java.util.GregorianCalendar
 import java.util.Locale
+import java.util.TimeZone
 
 object DateUtils {
     val DAYS_SHORT_TR = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
@@ -25,16 +27,16 @@ object DateUtils {
         return String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
     }
 
-    fun getTodayIso(): String = formatIsoDate(Calendar.getInstance())
+    fun getTodayIso(): String = formatIsoDate(Calendar.getInstance(TimeZone.getDefault()))
 
     fun parseIsoDate(iso: String): Calendar {
         val parts = iso.split("-")
         val y = parts.getOrNull(0)?.toIntOrNull() ?: 2026
         val m = (parts.getOrNull(1)?.toIntOrNull() ?: 1) - 1
         val d = parts.getOrNull(2)?.toIntOrNull() ?: 1
-        return Calendar.getInstance().apply {
-            clear()
+        return GregorianCalendar(TimeZone.getDefault()).apply {
             set(y, m, d, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
         }
     }
 

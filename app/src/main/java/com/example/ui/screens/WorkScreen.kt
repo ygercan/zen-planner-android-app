@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.example.model.TaskCategory
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
-import com.example.util.DateUtils
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 
@@ -31,7 +30,7 @@ fun WorkScreen(
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
-    val todayIso = DateUtils.getTodayIso()
+    val todayIso = uiState.todayIso
     var filterWeek by remember { mutableStateOf(false) }
 
     val allWork = uiState.planner.tasks.filter { it.category == TaskCategory.WORK }
