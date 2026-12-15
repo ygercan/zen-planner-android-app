@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -28,13 +27,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.model.ModuleConfig
 import com.example.model.TabId
-import com.example.model.ThemeMode
 import com.example.ui.theme.ZenColors
 import com.example.ui.theme.ZenTheme
 import com.example.ui.theme.moduleMoodPalette
 import com.example.util.DateUtils
+
+enum class NavHub(val label: String, val tabs: List<TabId>) {
+    TODAY("Bugün", listOf(TabId.TODAY)),
+    PLAN("Plan", listOf(TabId.WORK, TabId.CALENDAR)),
+    RHYTHM("Ritim", listOf(TabId.HABITS, TabId.FITNESS, TabId.SELFCARE)),
+    VAULT("Kasa", listOf(TabId.GROCERIES, TabId.NOTES, TabId.FINANCE));
+
+    companion object {
+        fun forTab(tab: TabId): NavHub = entries.firstOrNull { tab in it.tabs } ?: TODAY
+    }
+}
 
 fun tabIcon(tab: TabId): ImageVector = when (tab) {
     TabId.TODAY -> Icons.Filled.WbSunny
@@ -46,6 +54,39 @@ fun tabIcon(tab: TabId): ImageVector = when (tab) {
     TabId.FITNESS -> Icons.Filled.FitnessCenter
     TabId.HABITS -> Icons.Filled.AutoAwesome
     TabId.NOTES -> Icons.Filled.Description
+}
+
+fun hubIcon(hub: NavHub): ImageVector = when (hub) {
+    NavHub.TODAY -> Icons.Filled.WbSunny
+    NavHub.PLAN -> Icons.Filled.EventNote
+    NavHub.RHYTHM -> Icons.Filled.AutoAwesome
+    NavHub.VAULT -> Icons.Filled.Inventory2
+}
+
+fun hubAccent(hub: NavHub, colors: ZenColors): Color = when (hub) {
+    NavHub.TODAY -> colors.solarAmber
+    NavHub.PLAN -> colors.accentWork
+    NavHub.RHYTHM -> colors.accentSelfCare
+    NavHub.VAULT -> colors.accentFinance
+}
+
+fun hubPastelTint(hub: NavHub, colors: ZenColors): Color = when (hub) {
+    NavHub.TODAY -> colors.pastelAmber
+    NavHub.PLAN -> colors.pastelSage
+    NavHub.RHYTHM -> colors.pastelLavender
+    NavHub.VAULT -> colors.pastelSky
+}
+
+fun hubShortTabLabel(tab: TabId): String = when (tab) {
+    TabId.TODAY -> "Bugün"
+    TabId.WORK -> "İş"
+    TabId.CALENDAR -> "Takvim"
+    TabId.HABITS -> "Alışkanlık"
+    TabId.FITNESS -> "Spor"
+    TabId.SELFCARE -> "Bakım"
+    TabId.GROCERIES -> "Alışveriş"
+    TabId.NOTES -> "Notlar"
+    TabId.FINANCE -> "Finans"
 }
 
 fun tabAccent(tab: TabId, colors: ZenColors): Color = moduleMoodPalette(tab, colors).accent
@@ -66,21 +107,16 @@ fun tabSubtitle(tab: TabId, selectedDateIso: String): String = when (tab) {
 
 @Composable
 fun MobileTopBar(
+    activeHub: NavHub,
     activeTab: TabId,
-    activeLabel: String,
-    isSecondaryModule: Boolean,
-    isSettingsOpen: Boolean,
     selectedDateIso: String,
-    themeMode: ThemeMode,
     remindersEnabled: Boolean,
-    onBack: () -> Unit,
     onOpenReminders: () -> Unit,
-    onCycleTheme: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
-    val accent = if (isSettingsOpen) colors.accentWork else tabAccent(activeTab, colors)
+    val accent = tabAccent(activeTab, colors)
 
     Row(
         modifier = Modifier
@@ -95,45 +131,38 @@ fun MobileTopBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f)
         ) {
-            if (isSettingsOpen || isSecondaryModule) {
-                FrostedIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = if (isSettingsOpen) "Ayarlardan çık" else "Bugün ekranına dön",
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onBack()
-                    },
-                    modifier = Modifier.testTag(if (isSettingsOpen) "settings_back_button" else "secondary_back_button")
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .shadow(8.dp, RoundedCornerShape(14.dp), ambientColor = accent.copy(alpha = 0.25f), spotColor = accent.copy(alpha = 0.25f))
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(accent.copy(alpha = 0.9f), accent.copy(alpha = 0.72f))
-                            )
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = tabIcon(activeTab),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(14.dp),
+                        ambientColor = accent.copy(alpha = 0.25f),
+                        spotColor = accent.copy(alpha = 0.25f)
                     )
-                }
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(accent.copy(alpha = 0.9f), accent.copy(alpha = 0.72f))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = tabIcon(activeTab),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = when {
-                        isSettingsOpen -> "Ayarlar"
-                        activeTab == TabId.TODAY -> greetingForMinute(currentMinuteOfDay())
-                        else -> activeLabel
+                    text = if (activeHub == NavHub.TODAY) {
+                        greetingForMinute(currentMinuteOfDay())
+                    } else {
+                        activeHub.label
                     },
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.inkPrimary,
@@ -141,11 +170,7 @@ fun MobileTopBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (isSettingsOpen) {
-                        "Modüller, yedekleme ve tercihler"
-                    } else {
-                        tabSubtitle(activeTab, selectedDateIso)
-                    },
+                    text = tabSubtitle(activeTab, selectedDateIso),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     maxLines = 1,
@@ -158,56 +183,37 @@ fun MobileTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!isSettingsOpen) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    FrostedIconButton(
-                        icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
-                        contentDescription = "Hatırlatıcılar ve bildirimler",
-                        tint = if (remindersEnabled) accent else colors.inkMuted,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenReminders()
-                        },
-                        modifier = Modifier.testTag("reminders_button")
+            Box(contentAlignment = Alignment.TopEnd) {
+                FrostedIconButton(
+                    icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                    contentDescription = "Hatırlatıcılar ve bildirimler",
+                    tint = if (remindersEnabled) accent else colors.inkMuted,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenReminders()
+                    },
+                    modifier = Modifier.testTag("reminders_button")
+                )
+                if (remindersEnabled) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = (-10).dp, y = 10.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentPrivate)
                     )
-                    if (remindersEnabled) {
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (-10).dp, y = 10.dp)
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(colors.accentPrivate)
-                        )
-                    }
                 }
             }
 
-            val themeIcon = when (themeMode) {
-                ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
-                ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                ThemeMode.DARK -> Icons.Outlined.DarkMode
-            }
             FrostedIconButton(
-                icon = themeIcon,
-                contentDescription = "Temayı değiştir (${themeMode.label})",
+                icon = Icons.Outlined.Settings,
+                contentDescription = "Ayarlar sayfasını aç",
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onCycleTheme()
+                    onOpenSettings()
                 },
-                modifier = Modifier.testTag("theme_cycle_button")
+                modifier = Modifier.testTag("settings_button")
             )
-
-            if (!isSettingsOpen) {
-                FrostedIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "Ayarlar sayfasını aç",
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenSettings()
-                    },
-                    modifier = Modifier.testTag("settings_button")
-                )
-            }
         }
     }
 }
@@ -248,19 +254,99 @@ fun FrostedIconButton(
     }
 }
 
-private sealed interface DockDestination {
-    data class Module(val config: ModuleConfig) : DockDestination
-    data object More : DockDestination
+@Composable
+fun HubSegmentedTabBar(
+    tabs: List<TabId>,
+    selectedTab: TabId,
+    onSelectTab: (TabId) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ZenTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val outerShape = RoundedCornerShape(22.dp)
+    val pillShape = RoundedCornerShape(18.dp)
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = outerShape,
+        color = colors.dockGlass,
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(listOf(colors.cardRimLight, colors.cardRimDark))
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val selected = tab == selectedTab
+                val accent = tabAccent(tab, colors)
+                val pastelBg = tabPastelTint(tab, colors)
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) pastelBg else Color.Transparent,
+                    label = "hub_subtab_bg_${tab.name}"
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (selected) accent else colors.inkMuted,
+                    label = "hub_subtab_fg_${tab.name}"
+                )
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(pillShape)
+                        .background(pillBg)
+                        .then(
+                            if (selected) {
+                                Modifier.border(1.dp, accent.copy(alpha = 0.28f), pillShape)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clickable {
+                            if (!selected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTab(tab)
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .testTag("hub_subtab_${tab.name.lowercase()}"),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = tabIcon(tab),
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = hubShortTabLabel(tab),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 fun FloatingFrostedBottomBar(
-    primaryModules: List<ModuleConfig>,
+    visibleHubs: List<NavHub>,
+    activeHub: NavHub,
     activeTab: TabId,
-    hasSecondaryModules: Boolean,
-    isSecondaryActive: Boolean,
-    onSelectTab: (TabId) -> Unit,
-    onOpenMore: () -> Unit,
+    onSelectHub: (NavHub) -> Unit,
     onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -268,56 +354,27 @@ fun FloatingFrostedBottomBar(
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(30.dp)
 
-    val destinations = buildList {
-        primaryModules.forEach { add(DockDestination.Module(it)) }
-        if (hasSecondaryModules) add(DockDestination.More)
-    }
-    val splitIndex = destinations.size / 2
-    val leftDestinations = destinations.subList(0, splitIndex)
-    val rightDestinations = destinations.subList(splitIndex, destinations.size)
+    val splitIndex = (visibleHubs.size + 1) / 2
+    val leftHubs = visibleHubs.subList(0, splitIndex)
+    val rightHubs = visibleHubs.subList(splitIndex, visibleHubs.size)
 
     @Composable
-    fun RowScope.renderDestination(dest: DockDestination) {
-        when (dest) {
-            is DockDestination.Module -> {
-                val mod = dest.config
-                val selected = activeTab == mod.id
-                DockNavItem(
-                    label = mod.label,
-                    icon = tabIcon(mod.id),
-                    selected = selected,
-                    accentColor = tabAccent(mod.id, colors),
-                    pastelBg = tabPastelTint(mod.id, colors),
-                    showDot = false,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectTab(mod.id)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("nav_tab_${mod.id.name.lowercase()}")
-                )
-            }
-            DockDestination.More -> {
-                val moreAccent = if (isSecondaryActive) tabAccent(activeTab, colors) else colors.accentSelfCare
-                val moreBg = if (isSecondaryActive) tabPastelTint(activeTab, colors) else colors.pastelLavender
-                DockNavItem(
-                    label = "Diğer",
-                    icon = Icons.Filled.GridView,
-                    selected = isSecondaryActive,
-                    accentColor = moreAccent,
-                    pastelBg = moreBg,
-                    showDot = isSecondaryActive,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenMore()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("nav_tab_more")
-                )
-            }
-        }
+    fun RowScope.renderHubItem(hub: NavHub) {
+        val selected = activeHub == hub
+        DockNavItem(
+            label = hub.label,
+            icon = hubIcon(hub),
+            selected = selected,
+            accentColor = hubAccent(hub, colors),
+            pastelBg = hubPastelTint(hub, colors),
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelectHub(hub)
+            },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("nav_hub_${hub.name.lowercase()}")
+        )
     }
 
     Box(
@@ -351,7 +408,7 @@ fun FloatingFrostedBottomBar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                leftDestinations.forEach { renderDestination(it) }
+                leftHubs.forEach { renderHubItem(it) }
 
                 DockQuickAddButton(
                     activeTab = activeTab,
@@ -364,7 +421,7 @@ fun FloatingFrostedBottomBar(
                         .testTag("main_fab")
                 )
 
-                rightDestinations.forEach { renderDestination(it) }
+                rightHubs.forEach { renderHubItem(it) }
             }
         }
     }
@@ -415,7 +472,6 @@ private fun DockNavItem(
     selected: Boolean,
     accentColor: Color,
     pastelBg: Color,
-    showDot: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -439,23 +495,12 @@ private fun DockNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(contentAlignment = Alignment.TopEnd) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = contentColor,
-                modifier = Modifier.size(21.dp)
-            )
-            if (showDot) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = 4.dp, y = (-2).dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(accentColor)
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(21.dp)
+        )
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,

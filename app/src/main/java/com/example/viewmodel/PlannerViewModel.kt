@@ -354,15 +354,6 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         mutate { it.copy(themeMode = mode) }
     }
 
-    fun cycleThemeMode() {
-        val next = when (_uiState.value.planner.themeMode) {
-            ThemeMode.SYSTEM -> ThemeMode.LIGHT
-            ThemeMode.LIGHT -> ThemeMode.DARK
-            ThemeMode.DARK -> ThemeMode.SYSTEM
-        }
-        setThemeMode(next)
-    }
-
     // Tasks
     fun toggleTask(id: String) {
         mutate { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = !it.done) else it }) }
@@ -811,6 +802,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     // Modules, Goals & Settings
     fun toggleModuleEnabled(id: TabId) {
+        if (id == TabId.TODAY) return
         val currentState = _uiState.value
         val currentModules = repository.normalizeModules(currentState.planner.modules)
         val target = currentModules.firstOrNull { it.id == id } ?: return
@@ -830,8 +822,11 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             }
         )
         val fallbackTab = if (target.enabled && currentState.activeTab == id) {
-            nextModules.firstOrNull { it.enabled && it.showInBottomBar == true }?.id
-                ?: nextModules.firstOrNull { it.enabled }?.id
+            if (nextModules.any { it.id == TabId.TODAY && it.enabled }) {
+                TabId.TODAY
+            } else {
+                nextModules.firstOrNull { it.enabled }?.id
+            }
         } else {
             null
         }
@@ -852,42 +847,6 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             ).let { updated -> s.copy(modules = updated) }
-        }
-    }
-
-    fun toggleModuleBottomBar(id: TabId) {
-        mutate { s ->
-            val list = repository.normalizeModules(s.modules)
-            val target = list.firstOrNull { it.id == id } ?: return@mutate s
-            if (!target.enabled) return@mutate s
-            val enabledCount = list.count { it.enabled }
-            val maxPinned = if (enabledCount > 4) 3 else 4
-            val currentPinned = list.count { it.enabled && it.showInBottomBar == true }
-            val nextPin = if (target.showInBottomBar == true) {
-                false
-            } else {
-                if (currentPinned >= maxPinned) return@mutate s
-                true
-            }
-            s.copy(
-                modules = list.map {
-                    if (it.id == id) it.copy(showInBottomBar = nextPin) else it
-                }
-            )
-        }
-    }
-
-    fun moveModule(id: TabId, up: Boolean) {
-        mutate { s ->
-            val list = repository.normalizeModules(s.modules).toMutableList()
-            val idx = list.indexOfFirst { it.id == id }
-            if (idx == -1) return@mutate s
-            val swapIdx = if (up) idx - 1 else idx + 1
-            if (swapIdx !in list.indices) return@mutate s
-            val tmp = list[idx]
-            list[idx] = list[swapIdx]
-            list[swapIdx] = tmp
-            s.copy(modules = list)
         }
     }
 
