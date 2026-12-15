@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,7 +48,7 @@ fun TodayScreen(
     val haptic = LocalHapticFeedback.current
     val planner = uiState.planner
     val log = uiState.currentDayLog
-    val todayIso = DateUtils.getTodayIso()
+    val todayIso = uiState.todayIso
     val selectedIso = uiState.selectedDateIso
 
     val dayTasks = planner.tasks.filter { !it.carryover && it.dueDate == selectedIso }
@@ -58,19 +59,48 @@ fun TodayScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("today_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
+        contentPadding = PaddingValues(bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Swipeable Week Strip + Pastel Frosted Hero Balance Card
-        item(key = "hero_swipe_section") {
+        // Full-bleed Embedded Sky Backdrop Header + Quick Domain Chips
+        item(key = "embedded_sky_header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                DayArcHeroSection(
+                    dailyPct = uiState.metrics.dailyPct,
+                    dayStartMinutes = planner.dayStartMinutes,
+                    dayEndMinutes = planner.dayEndMinutes
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MiniStatChip("İş", uiState.metrics.workPct, colors.accentWork, colors.pastelSage, Modifier.weight(1f)) {
+                        onNavigate(TabId.WORK)
+                    }
+                    MiniStatChip("Özel", uiState.metrics.privatePct, colors.accentPrivate, colors.pastelPeach, Modifier.weight(1f)) {}
+                    MiniStatChip("Bakım", uiState.metrics.selfCarePct, colors.accentSelfCare, colors.pastelLavender, Modifier.weight(1f)) {
+                        onNavigate(TabId.SELFCARE)
+                    }
+                    MiniStatChip("Spor", uiState.metrics.fitnessPct, colors.accentFitness, colors.pastelAmber, Modifier.weight(1f)) {
+                        onNavigate(TabId.FITNESS)
+                    }
+                }
+            }
+        }
+
+        // Swipeable Week Day Strip
+        item(key = "week_strip_section") {
             SwipeDateContainer(
                 targetState = selectedIso,
                 onSwipePrevious = { viewModel.shiftDay(-1) },
-                onSwipeNext = { viewModel.shiftDay(1) }
+                onSwipeNext = { viewModel.shiftDay(1) },
+                modifier = Modifier.padding(horizontal = 16.dp)
             ) { currentIso ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Week Day Strip
-                    ZenCard(padding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
+                // Week Day Strip
+                ZenCard(padding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -143,6 +173,17 @@ fun TodayScreen(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(dayBg)
+                                        .then(
+                                            if (isToday && !selected) {
+                                                Modifier.border(
+                                                    width = 1.2.dp,
+                                                    color = colors.accentWork.copy(alpha = 0.65f),
+                                                    shape = RoundedCornerShape(16.dp)
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             viewModel.setSelectedDateIso(day.iso)
@@ -176,51 +217,6 @@ fun TodayScreen(
                                 }
                             }
                         }
-                    }
-
-                    // Animated Sky & Horizon Hero Card (edge-to-edge sky header)
-                    val isDayWindow = currentMinuteOfDay() in planner.dayStartMinutes until planner.dayEndMinutes
-                    ZenCard(
-                        padding = PaddingValues(0.dp),
-                        accentGlow = if (isDayWindow) colors.solarAmber else colors.lunarIndigo,
-                        showDotGrid = false
-                    ) {
-                        DayArcHeroSection(
-                            dailyPct = uiState.metrics.dailyPct,
-                            dayStartMinutes = planner.dayStartMinutes,
-                            dayEndMinutes = planner.dayEndMinutes
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MiniStatChip("İş", uiState.metrics.workPct, colors.accentWork, colors.pastelSage, Modifier.weight(1f)) {
-                                    onNavigate(TabId.WORK)
-                                }
-                                MiniStatChip("Özel", uiState.metrics.privatePct, colors.accentPrivate, colors.pastelPeach, Modifier.weight(1f)) {}
-                                MiniStatChip("Bakım", uiState.metrics.selfCarePct, colors.accentSelfCare, colors.pastelLavender, Modifier.weight(1f)) {
-                                    onNavigate(TabId.SELFCARE)
-                                }
-                                MiniStatChip("Spor", uiState.metrics.fitnessPct, colors.accentFitness, colors.pastelAmber, Modifier.weight(1f)) {
-                                    onNavigate(TabId.FITNESS)
-                                }
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-
-                            Text(
-                                text = "← Gün değiştirmek için kaydır • Saat önizlemesi için gökyüzüne dokun →",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkMuted
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -228,7 +224,9 @@ fun TodayScreen(
         // Water & Mood Pastel Dual Row
         item(key = "water_mood_row") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Water Card
@@ -343,7 +341,7 @@ fun TodayScreen(
 
         // Work Tasks Card
         item(key = "work_tasks_card") {
-            ZenCard(accentGlow = colors.accentWork) {
+            ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentWork) {
                 SectionHeaderRow(
                     title = "İş Görevleri",
                     badgeText = "${workTasks.count { it.done }}/${workTasks.size}",
@@ -374,7 +372,7 @@ fun TodayScreen(
 
         // Private Tasks Card
         item(key = "private_tasks_card") {
-            ZenCard(accentGlow = colors.accentPrivate) {
+            ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentPrivate) {
                 SectionHeaderRow(
                     title = "Özel Görevler",
                     badgeText = "${privateTasks.count { it.done }}/${privateTasks.size}",
@@ -403,7 +401,7 @@ fun TodayScreen(
 
         // Daily Schedule Card
         item(key = "schedule_card") {
-            ZenCard(accentGlow = colors.accentWater) {
+            ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentWater) {
                 SectionHeaderRow(
                     title = "Günlük Program",
                     badgeText = "${planner.schedule.count { log.doneScheduleIds.contains(it.id) }}/${planner.schedule.size}",
@@ -485,7 +483,7 @@ fun TodayScreen(
 
         // Daily Trackers Card
         item(key = "trackers_card") {
-            ZenCard(accentGlow = colors.accentSelfCare) {
+            ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentSelfCare) {
                 SectionHeaderRow(
                     title = "Günlük Takipçiler",
                     badgeText = "${planner.trackerChecks.count { log.doneTrackerIds.contains(it.id) }}/${planner.trackerChecks.size}",
@@ -554,7 +552,9 @@ fun TodayScreen(
                 val monthInc = planner.incomes.filter { it.date.startsWith(monthKey) }.sumOf { it.amount }
                 ZenCard(
                     accentGlow = colors.accentFinance,
-                    modifier = Modifier.clickable { onNavigate(TabId.FINANCE) }
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .clickable { onNavigate(TabId.FINANCE) }
                 ) {
                     SectionHeaderRow(
                         title = "Aylık Finans Özeti",

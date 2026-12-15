@@ -172,10 +172,23 @@ fun ZenPlannerApp(
     }
 
     // Contextual screen state shared with QuickAddSheet
-    var calendarSelectedIso by remember { mutableStateOf(DateUtils.getTodayIso()) }
+    var calendarSelectedIso by remember { mutableStateOf(uiState.todayIso) }
     var activeGroceryList by remember { mutableStateOf(GroceryListId.WEEKLY) }
-    var financeMonthKey by remember { mutableStateOf(DateUtils.getMonthKey(DateUtils.getTodayIso())) }
+    var financeMonthKey by remember { mutableStateOf(DateUtils.getMonthKey(uiState.todayIso)) }
     var selectedNoteId by remember { mutableStateOf<String?>(null) }
+
+    var lastObservedToday by remember { mutableStateOf(uiState.todayIso) }
+    LaunchedEffect(uiState.todayIso) {
+        if (uiState.todayIso != lastObservedToday) {
+            if (calendarSelectedIso == lastObservedToday) {
+                calendarSelectedIso = uiState.todayIso
+            }
+            if (financeMonthKey == DateUtils.getMonthKey(lastObservedToday)) {
+                financeMonthKey = DateUtils.getMonthKey(uiState.todayIso)
+            }
+            lastObservedToday = uiState.todayIso
+        }
+    }
 
     fun shareText(subject: String, text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {

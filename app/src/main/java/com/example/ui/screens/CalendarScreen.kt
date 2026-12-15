@@ -43,7 +43,7 @@ fun CalendarScreen(
 ) {
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
-    val todayIso = DateUtils.getTodayIso()
+    val todayIso = uiState.todayIso
 
     val initCal = DateUtils.parseIsoCalendar(selectedIso)
     var viewYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }

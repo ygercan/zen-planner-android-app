@@ -20,6 +20,7 @@ import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
 import com.example.widget.ZenQuickWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -34,6 +36,7 @@ import kotlin.math.roundToInt
 data class PlannerUiState(
     val planner: PlannerState = SeedData.createEmptyState(),
     val activeTab: TabId = TabId.TODAY,
+    val todayIso: String = DateUtils.getTodayIso(),
     val selectedDateIso: String = DateUtils.getTodayIso(),
     val weekDays: List<WeekDayInfo> = DateUtils.getWeekDays(DateUtils.getTodayIso()),
     val dayMetrics: List<PlannerMetrics> = emptyList(),
@@ -44,7 +47,16 @@ data class PlannerUiState(
 class PlannerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = PlannerRepository(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(buildUiState(repository.loadState(), TabId.TODAY, DateUtils.getTodayIso()))
+    private var lastKnownTodayIso: String = DateUtils.getTodayIso()
+
+    private val _uiState = MutableStateFlow(
+        buildUiState(
+            state = repository.loadState(),
+            activeTab = TabId.TODAY,
+            selectedDateIso = lastKnownTodayIso,
+            todayIso = lastKnownTodayIso
+        )
+    )
     val uiState: StateFlow<PlannerUiState> = _uiState.asStateFlow()
 
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -68,6 +80,12 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), initialPlanner)
         if (initialPlanner.autoCheckUpdates && effectiveGithubRepo(initialPlanner).isNotBlank()) {
             checkForUpdates(silent = true)
+        }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(60_000L)
+                syncCurrentDateIfNeeded()
+            }
         }
         viewModelScope.launch {
             ReminderSyncBus.events.collect { event ->
@@ -101,10 +119,54 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun syncCurrentDateIfNeeded() {
+        val actualToday = DateUtils.getTodayIso()
+        val previousToday = lastKnownTodayIso
+        if (actualToday == previousToday) return
+        lastKnownTodayIso = actualToday
+
+        _uiState.update { curr ->
+            val nextSelected = if (curr.selectedDateIso == previousToday) actualToday else curr.selectedDateIso
+            buildUiState(
+                state = curr.planner,
+                activeTab = curr.activeTab,
+                selectedDateIso = nextSelected,
+                todayIso = actualToday
+            )
+        }
+        val latestPlanner = _uiState.value.planner
+        viewModelScope.launch(persistenceDispatcher) {
+            ReminderNotificationHelper.syncAlarms(getApplication(), latestPlanner)
+            ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), latestPlanner)
+        }
+    }
+
     fun reloadFromDisk() {
         val fresh = repository.loadState()
+        val actualToday = DateUtils.getTodayIso()
+        val previousToday = lastKnownTodayIso
+        val dayChanged = actualToday != previousToday
+        if (dayChanged) {
+            lastKnownTodayIso = actualToday
+        }
         _uiState.update { curr ->
-            buildUiState(fresh, curr.activeTab, curr.selectedDateIso)
+            val nextSelected = if (dayChanged && curr.selectedDateIso == previousToday) {
+                actualToday
+            } else {
+                curr.selectedDateIso
+            }
+            buildUiState(
+                state = fresh,
+                activeTab = curr.activeTab,
+                selectedDateIso = nextSelected,
+                todayIso = actualToday
+            )
+        }
+        if (dayChanged) {
+            viewModelScope.launch(persistenceDispatcher) {
+                ReminderNotificationHelper.syncAlarms(getApplication(), fresh)
+                ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), fresh)
+            }
         }
     }
 
@@ -117,7 +179,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     private fun buildUiState(
         state: PlannerState,
         activeTab: TabId,
-        selectedDateIso: String
+        selectedDateIso: String,
+        todayIso: String = DateUtils.getTodayIso()
     ): PlannerUiState {
         val normalizedModules = repository.normalizeModules(state.modules)
         val cleanState = state.copy(modules = normalizedModules)
@@ -134,6 +197,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         return PlannerUiState(
             planner = cleanState,
             activeTab = resolvedTab,
+            todayIso = todayIso,
             selectedDateIso = selectedDateIso,
             weekDays = weekDays,
             dayMetrics = dayMetrics,
@@ -202,6 +266,12 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         saveUndoSnapshot: Boolean = false,
         transform: (PlannerState) -> PlannerState
     ) {
+        val actualToday = DateUtils.getTodayIso()
+        val previousToday = lastKnownTodayIso
+        val dayChanged = actualToday != previousToday
+        if (dayChanged) {
+            lastKnownTodayIso = actualToday
+        }
         _uiState.update { current ->
             if (saveUndoSnapshot) {
                 lastUndoSnapshot = current.planner
@@ -212,10 +282,16 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 ReminderNotificationHelper.syncAlarms(getApplication(), updatedState)
                 ZenQuickWidgetProvider.refreshAllWidgets(getApplication(), updatedState)
             }
+            val resolvedSelected = newDateIso ?: if (dayChanged && current.selectedDateIso == previousToday) {
+                actualToday
+            } else {
+                current.selectedDateIso
+            }
             buildUiState(
                 state = updatedState,
                 activeTab = newTab ?: current.activeTab,
-                selectedDateIso = newDateIso ?: current.selectedDateIso
+                selectedDateIso = resolvedSelected,
+                todayIso = actualToday
             )
         }
     }
@@ -238,7 +314,20 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     // Navigation & Date
     fun setActiveTab(tab: TabId) {
-        _uiState.update { buildUiState(it.planner, tab, it.selectedDateIso) }
+        val actualToday = DateUtils.getTodayIso()
+        val previousToday = lastKnownTodayIso
+        val dayChanged = actualToday != previousToday
+        if (dayChanged) {
+            lastKnownTodayIso = actualToday
+        }
+        _uiState.update { curr ->
+            val nextSelected = if (dayChanged && curr.selectedDateIso == previousToday) {
+                actualToday
+            } else {
+                curr.selectedDateIso
+            }
+            buildUiState(curr.planner, tab, nextSelected, actualToday)
+        }
     }
 
     fun setSelectedDateIso(iso: String) {
@@ -247,6 +336,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun goToToday() {
         val today = DateUtils.getTodayIso()
+        lastKnownTodayIso = today
         mutate(newDateIso = today) { it.copy(selectedDayIndex = DateUtils.getDayOfWeekIndex(today)) }
     }
 
