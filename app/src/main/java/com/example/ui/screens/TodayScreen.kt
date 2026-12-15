@@ -178,12 +178,12 @@ fun TodayScreen(
                         }
                     }
 
-                    // Animated Sun/Moon Horizon Hero Card
+                    // Animated Sky & Horizon Hero Card (edge-to-edge sky header)
                     val isDayWindow = currentMinuteOfDay() in planner.dayStartMinutes until planner.dayEndMinutes
                     ZenCard(
-                        padding = PaddingValues(18.dp),
+                        padding = PaddingValues(0.dp),
                         accentGlow = if (isDayWindow) colors.solarAmber else colors.lunarIndigo,
-                        showDotGrid = true
+                        showDotGrid = false
                     ) {
                         DayArcHeroSection(
                             dailyPct = uiState.metrics.dailyPct,
@@ -191,31 +191,35 @@ fun TodayScreen(
                             dayEndMinutes = planner.dayEndMinutes
                         )
 
-                        Spacer(Modifier.height(14.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp)
                         ) {
-                            MiniStatChip("İş", uiState.metrics.workPct, colors.accentWork, colors.pastelSage, Modifier.weight(1f)) {
-                                onNavigate(TabId.WORK)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MiniStatChip("İş", uiState.metrics.workPct, colors.accentWork, colors.pastelSage, Modifier.weight(1f)) {
+                                    onNavigate(TabId.WORK)
+                                }
+                                MiniStatChip("Özel", uiState.metrics.privatePct, colors.accentPrivate, colors.pastelPeach, Modifier.weight(1f)) {}
+                                MiniStatChip("Bakım", uiState.metrics.selfCarePct, colors.accentSelfCare, colors.pastelLavender, Modifier.weight(1f)) {
+                                    onNavigate(TabId.SELFCARE)
+                                }
+                                MiniStatChip("Spor", uiState.metrics.fitnessPct, colors.accentFitness, colors.pastelAmber, Modifier.weight(1f)) {
+                                    onNavigate(TabId.FITNESS)
+                                }
                             }
-                            MiniStatChip("Özel", uiState.metrics.privatePct, colors.accentPrivate, colors.pastelPeach, Modifier.weight(1f)) {}
-                            MiniStatChip("Bakım", uiState.metrics.selfCarePct, colors.accentSelfCare, colors.pastelLavender, Modifier.weight(1f)) {
-                                onNavigate(TabId.SELFCARE)
-                            }
-                            MiniStatChip("Spor", uiState.metrics.fitnessPct, colors.accentFitness, colors.pastelAmber, Modifier.weight(1f)) {
-                                onNavigate(TabId.FITNESS)
-                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Text(
+                                text = "← Gün değiştirmek için kaydır • Saat önizlemesi için gökyüzüne dokun →",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
                         }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Text(
-                            text = "← Gün değiştirmek için kaydır • Önizleme için yaya dokun →",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkMuted
-                        )
                     }
                 }
             }
