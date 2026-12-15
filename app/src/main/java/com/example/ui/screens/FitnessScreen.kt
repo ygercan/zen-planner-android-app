@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.WorkoutEntry
 import com.example.model.WorkoutType
 import com.example.ui.components.*
@@ -35,6 +37,7 @@ fun FitnessScreen(
     val totalMin = doneWorkouts.sumOf { it.durationMin }
     val goal = uiState.planner.weeklyWorkoutGoal
     val pct = uiState.metrics.fitnessPct
+    val deletedWorkoutMsg = stringResource(R.string.fitness_undo_workout)
 
     LazyColumn(
         modifier = Modifier
@@ -51,21 +54,25 @@ fun FitnessScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("HAFTALIK HEDEF", style = MaterialTheme.typography.labelSmall, color = colors.inkMuted)
                         Text(
-                            text = "${doneWorkouts.size} / $goal antrenman",
+                            text = stringResource(R.string.fitness_eyebrow),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted
+                        )
+                        Text(
+                            text = stringResource(R.string.fitness_done_summary, doneWorkouts.size, goal),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.inkPrimary
                         )
                         Text(
-                            text = "Toplam $totalMin dakika aktif hareket",
+                            text = stringResource(R.string.fitness_total_min, totalMin),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkMuted
                         )
                     }
                     Surface(shape = CircleShape, color = colors.pastelAmber) {
                         Text(
-                            text = "%$pct",
+                            text = stringResource(R.string.today_pct_badge, pct),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.accentFitness,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -80,7 +87,7 @@ fun FitnessScreen(
         item(key = "fitness_list") {
             ZenCard(accentGlow = colors.accentFitness) {
                 SectionHeaderRow(
-                    title = "Antrenman Günlüğü",
+                    title = stringResource(R.string.fitness_log_title),
                     badgeText = "${workouts.size}",
                     accent = colors.accentFitness,
                     softAccent = colors.pastelAmber
@@ -89,10 +96,10 @@ fun FitnessScreen(
                 if (workouts.isEmpty()) {
                     ZenEmptyState(
                         icon = Icons.Outlined.FitnessCenter,
-                        title = "Henüz antrenman kaydı yok",
-                        subtitle = "+ butonundan ilk seansını kaydet",
+                        title = stringResource(R.string.fitness_empty_title),
+                        subtitle = stringResource(R.string.fitness_empty_sub),
                         accentColor = colors.accentFitness,
-                        actionLabel = "Antrenman Ekle",
+                        actionLabel = stringResource(R.string.fitness_add_cta),
                         onAction = onQuickAdd
                     )
                 } else {
@@ -103,7 +110,7 @@ fun FitnessScreen(
                                 onToggle = { viewModel.toggleWorkout(entry.id) },
                                 onDelete = {
                                     viewModel.deleteWorkout(entry.id)
-                                    onDeletedWithUndo("Antrenman silindi")
+                                    onDeletedWithUndo(deletedWorkoutMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.Workout(entry)) }
                             )
@@ -161,14 +168,14 @@ private fun SwipeableWorkoutRow(
                     color = if (entry.done) colors.inkMuted else colors.inkPrimary
                 )
                 Text(
-                    text = "${entry.durationMin} dk",
+                    text = stringResource(R.string.fitness_duration_min, entry.durationMin),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted
                 )
             }
             Surface(shape = CircleShape, color = typeAccent.copy(alpha = 0.16f)) {
                 Text(
-                    text = entry.type.label,
+                    text = stringResource(entry.type.labelRes),
                     style = MaterialTheme.typography.labelSmall,
                     color = typeAccent,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)

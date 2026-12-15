@@ -10,7 +10,7 @@
     android:paddingEnd="14dp"
     android:paddingBottom="12dp">
 
-    <!-- Top Header Row: Daily Summary (left) + Live Su +1 Pill (right) -->
+    <!-- Top Header Row: Daily Summary (left) + Live Water +1 Pill (right) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -31,7 +31,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Bugün"
+                android:text="@string/widget_header_today"
                 android:textColor="@color/widget_ink_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -43,7 +43,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Güne başlamak için hızlı ekle"
+                android:text="@string/widget_default_summary"
                 android:textColor="@color/widget_ink_secondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -55,7 +55,7 @@
             android:layout_height="38dp"
             android:background="@drawable/bg_widget_water_pill"
             android:clickable="true"
-            android:contentDescription="Su sayacını bir bardak artır"
+            android:contentDescription="@string/widget_water_plus_one_desc"
             android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -98,7 +98,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- 1. Hızlı Görev -->
+        <!-- 1. Quick Task -->
         <LinearLayout
             android:id="@+id/widget_btn_task"
             android:layout_width="0dp"
@@ -107,7 +107,7 @@
             android:layout_weight="1"
             android:background="@drawable/bg_widget_tile"
             android:clickable="true"
-            android:contentDescription="Hızlı görev ekle"
+            android:contentDescription="@string/widget_tile_task_desc"
             android:focusable="true"
             android:gravity="center"
             android:minHeight="56dp"
@@ -128,18 +128,19 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/widget_tile_task_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Görev"
+                android:text="@string/widget_tile_task"
                 android:textColor="@color/widget_ink_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 2. Hızlı Harcama -->
+        <!-- 2. Quick Expense -->
         <LinearLayout
             android:id="@+id/widget_btn_expense"
             android:layout_width="0dp"
@@ -148,7 +149,7 @@
             android:layout_weight="1"
             android:background="@drawable/bg_widget_tile"
             android:clickable="true"
-            android:contentDescription="Hızlı harcama ekle"
+            android:contentDescription="@string/widget_tile_expense_desc"
             android:focusable="true"
             android:gravity="center"
             android:minHeight="56dp"
@@ -169,18 +170,19 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/widget_tile_expense_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Harcama"
+                android:text="@string/widget_tile_expense"
                 android:textColor="@color/widget_ink_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 3. Hızlı Not -->
+        <!-- 3. Quick Note -->
         <LinearLayout
             android:id="@+id/widget_btn_note"
             android:layout_width="0dp"
@@ -189,7 +191,7 @@
             android:layout_weight="1"
             android:background="@drawable/bg_widget_tile"
             android:clickable="true"
-            android:contentDescription="Hızlı not ekle"
+            android:contentDescription="@string/widget_tile_note_desc"
             android:focusable="true"
             android:gravity="center"
             android:minHeight="56dp"
@@ -210,18 +212,19 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/widget_tile_note_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Not"
+                android:text="@string/widget_tile_note"
                 android:textColor="@color/widget_ink_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 4. Hızlı Alışkanlık -->
+        <!-- 4. Quick Habit -->
         <LinearLayout
             android:id="@+id/widget_btn_habit"
             android:layout_width="0dp"
@@ -229,7 +232,7 @@
             android:layout_weight="1"
             android:background="@drawable/bg_widget_tile"
             android:clickable="true"
-            android:contentDescription="Hızlı alışkanlık ekle"
+            android:contentDescription="@string/widget_tile_habit_desc"
             android:focusable="true"
             android:gravity="center"
             android:minHeight="56dp"
@@ -250,12 +253,13 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/widget_tile_habit_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Alışkanlık"
+                android:text="@string/widget_tile_habit"
                 android:textColor="@color/widget_ink_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />

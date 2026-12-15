@@ -52,10 +52,13 @@ fun UpdateAvailableBanner(
     }
 
     val statusText = when (updateState) {
-        is UpdateState.Downloading -> "İndiriliyor... %${(updateState.progress * 100f).roundToInt()}"
-        is UpdateState.ReadyToInstall -> "Kuruluma hazır • Yüklemek için dokun"
-        is UpdateState.NeedsInstallPermission -> "Kurulum izni gerekiyor • Dokun"
-        else -> "Yeni sürüm ${release.tagName} hazır"
+        is UpdateState.Downloading -> stringResource(
+            R.string.upd_downloading_pct,
+            (updateState.progress * 100f).roundToInt().coerceIn(0, 100)
+        )
+        is UpdateState.ReadyToInstall -> stringResource(R.string.upd_ready_tap)
+        is UpdateState.NeedsInstallPermission -> stringResource(R.string.upd_perm_tap)
+        else -> stringResource(R.string.upd_available_title, release.tagName)
     }
 
     Surface(
@@ -89,7 +92,7 @@ fun UpdateAvailableBanner(
             ) {
                 Icon(
                     imageVector = Icons.Filled.SystemUpdate,
-                    contentDescription = "Güncelleme",
+                    contentDescription = stringResource(R.string.upd_icon_desc),
                     tint = colors.accentWork,
                     modifier = Modifier.size(18.dp)
                 )
@@ -103,7 +106,7 @@ fun UpdateAvailableBanner(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "GitHub Release üzerinden güncelle",
+                    text = stringResource(R.string.upd_banner_sub),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     maxLines = 1
@@ -116,7 +119,7 @@ fun UpdateAvailableBanner(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Bildirimi gizle",
+                        contentDescription = stringResource(R.string.action_dismiss),
                         tint = colors.inkMuted,
                         modifier = Modifier.size(16.dp)
                     )
@@ -138,6 +141,7 @@ fun UpdateDetailSheet(
     onDismiss: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val release: ReleaseInfo? = when (updateState) {
         is UpdateState.Available -> updateState.release
         is UpdateState.Downloading -> updateState.release
@@ -149,6 +153,8 @@ fun UpdateDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        scrimColor = Color.Black.copy(alpha = 0.44f),
         containerColor = colors.sheetSurface,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = {
@@ -226,7 +232,7 @@ fun UpdateDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Sürüm Notları",
+                            text = stringResource(R.string.upd_release_notes),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.inkPrimary
                         )
@@ -246,9 +252,13 @@ fun UpdateDetailSheet(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("APK İndiriliyor...", style = MaterialTheme.typography.labelMedium, color = colors.inkPrimary)
                                 Text(
-                                    text = "%$pct (${AppUpdateManager.formatBytes(updateState.downloadedBytes)})",
+                                    text = stringResource(R.string.upd_downloading_apk),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    text = "${stringResource(R.string.today_pct_badge, pct)} (${AppUpdateManager.formatBytes(updateState.downloadedBytes)})",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.accentWork
                                 )
@@ -271,7 +281,7 @@ fun UpdateDetailSheet(
                                 Icon(Icons.Outlined.Security, null, tint = colors.accentFitness)
                                 val appName = stringResource(R.string.app_name)
                                 Text(
-                                    text = "Android ayarlarından $appName için 'Bu kaynaktan izin ver' seçeneğini açın, ardından 'Yükleyiciyi Aç' butonuna dokunun.",
+                                    text = stringResource(R.string.upd_allow_source_hint, appName),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.inkPrimary
                                 )
@@ -286,7 +296,7 @@ fun UpdateDetailSheet(
                                 modifier = Modifier.weight(1f).height(50.dp),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
-                                Text("İzin Ayarı")
+                                Text(stringResource(R.string.upd_perm_setting_btn))
                             }
                             Button(
                                 onClick = onInstallDownloaded,
@@ -296,7 +306,7 @@ fun UpdateDetailSheet(
                             ) {
                                 Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Yükleyiciyi Aç", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.upd_open_installer_btn), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -310,7 +320,10 @@ fun UpdateDetailSheet(
                         ) {
                             Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Yükleyiciyi Aç (${release.tagName})", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = stringResource(R.string.upd_open_installer_tag, release.tagName),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         OutlinedButton(
                             onClick = { onOpenInBrowser(release.htmlUrl) },
@@ -318,7 +331,7 @@ fun UpdateDetailSheet(
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, colors.border)
                         ) {
-                            Text("GitHub Sayfasında Aç", color = colors.inkPrimary)
+                            Text(stringResource(R.string.upd_open_github_page), color = colors.inkPrimary)
                         }
                     }
 
@@ -351,7 +364,7 @@ fun UpdateDetailSheet(
                                 shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, colors.border)
                             ) {
-                                Text("GitHub'da Aç", color = colors.inkPrimary)
+                                Text(stringResource(R.string.upd_open_github_short), color = colors.inkPrimary)
                             }
                             Button(
                                 onClick = onStartDownload,
@@ -359,7 +372,7 @@ fun UpdateDetailSheet(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
                             ) {
-                                Text("Tekrar Dene", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.action_retry), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -373,13 +386,13 @@ fun UpdateDetailSheet(
                         ) {
                             Icon(Icons.Outlined.Download, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("İndir ve Güncelle", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.upd_download_install_btn), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             } else if (updateState is UpdateState.Error) {
                 Text(
-                    text = "Güncelleme Hatası",
+                    text = stringResource(R.string.upd_error_title),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.inkPrimary
                 )
@@ -394,7 +407,7 @@ fun UpdateDetailSheet(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
                 ) {
-                    Text("Tekrar Dene", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_retry), fontWeight = FontWeight.Bold)
                 }
             }
         }

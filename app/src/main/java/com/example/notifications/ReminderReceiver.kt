@@ -4,9 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
+import com.example.R
 import com.example.data.PlannerRepository
 import com.example.model.HabitStreakEngine
 import com.example.util.DateUtils
+import com.example.util.forAppLanguage
 import com.example.widget.ZenQuickWidgetProvider
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -24,15 +26,20 @@ class ReminderReceiver : BroadcastReceiver() {
                 val repo = PlannerRepository(appContext)
                 val state = repo.loadState()
                 if (!state.remindersEnabled) return
+                val lctx = appContext.forAppLanguage(state.appLanguage)
 
                 val todayIso = DateUtils.getTodayIso()
                 val weekDays = DateUtils.getWeekDays(todayIso)
 
                 val payload = if (itemId.isNullOrBlank()) {
-                    ReminderNotificationHelper.buildDailyNotificationPayload(state, targetType)
+                    ReminderNotificationHelper.buildDailyNotificationPayload(lctx, state, targetType)
                 } else {
                     val customTitle = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE)
-                        ?: if (targetType == ReminderTargetType.TASK) "Görev Hatırlatıcısı" else "Alışkanlık Hatırlatıcısı"
+                        ?: if (targetType == ReminderTargetType.TASK) {
+                            lctx.getString(R.string.notif_daily_task_title)
+                        } else {
+                            lctx.getString(R.string.notif_daily_habit_title)
+                        }
                     val customBody = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY) ?: ""
 
                     val alreadyDoneOrDeleted = when (targetType) {
@@ -55,7 +62,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 if (payload != null) {
                     ReminderNotificationHelper.showSystemNotification(
-                        context = appContext,
+                        context = lctx,
                         notificationId = notificationId,
                         targetType = payload.targetType,
                         itemId = payload.targetItemId,
@@ -73,6 +80,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val appContext = context.applicationContext
                 val repo = PlannerRepository(appContext)
                 val state = repo.loadState()
+                val lctx = appContext.forAppLanguage(state.appLanguage)
                 val todayIso = DateUtils.getTodayIso()
                 val weekDays = DateUtils.getWeekDays(todayIso)
                 val todayIdx = DateUtils.getDayOfWeekIndex(todayIso)
@@ -86,7 +94,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         repo.saveState(updatedState)
                         ReminderNotificationHelper.syncAlarms(appContext, updatedState)
                         ZenQuickWidgetProvider.refreshAllWidgets(appContext, updatedState)
-                        ReminderSyncBus.emit(ReminderSyncEvent("Görev bildirimden tamamlandı ✓"))
+                        ReminderSyncBus.emit(
+                            ReminderSyncEvent(lctx.getString(R.string.notif_done_task_toast))
+                        )
                     }
                     ReminderTargetType.HABIT -> {
                         val updatedHabits = state.habits.map { h ->
@@ -113,7 +123,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         ZenQuickWidgetProvider.refreshAllWidgets(appContext, updatedState)
                         ReminderSyncBus.emit(
                             ReminderSyncEvent(
-                                message = "Alışkanlık bildirimden işaretlendi ✓",
+                                message = lctx.getString(R.string.notif_done_habit_toast),
                                 unlockedBadges = freshBadges
                             )
                         )
@@ -125,7 +135,10 @@ class ReminderReceiver : BroadcastReceiver() {
 
             ReminderNotificationHelper.ACTION_SNOOZE -> {
                 val appContext = context.applicationContext
-                val title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE) ?: "Zen Hatırlatıcı"
+                val state = PlannerRepository(appContext).loadState()
+                val lctx = appContext.forAppLanguage(state.appLanguage)
+                val title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE)
+                    ?: lctx.getString(R.string.notif_default_title)
                 val body = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY) ?: ""
                 ReminderNotificationHelper.scheduleSnooze(
                     context = appContext,
@@ -136,7 +149,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     minutes = 15
                 )
                 NotificationManagerCompat.from(context).cancel(notificationId)
-                ReminderSyncBus.emit(ReminderSyncEvent("Hatırlatıcı 15 dk ertelendi"))
+                ReminderSyncBus.emit(ReminderSyncEvent(lctx.getString(R.string.notif_snoozed_toast)))
             }
         }
     }

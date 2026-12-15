@@ -97,12 +97,17 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 ### Faz 3 — Global EN + TR Yerelleştirme & Çoklu Para Birimi
 **Hedef:** Uygulamayı varsayılan İngilizce + tam Türkçe desteğiyle global mağazaya hazır hale getirmek.
 
-- [ ] `app/src/main/res/values/strings.xml` dosyasını **İngilizce (varsayılan)** hale getir; `app/src/main/res/values-tr/strings.xml` dosyasını **Türkçe** olarak oluştur.
-- [ ] `app/src/main/java/com/example/model/PlannerModels.kt` içindeki enum'ların serileştirilen adlarını koru (gerekirse `@SerialName` ekle), UI'da görünen `.label` string'lerini `@StringRes` kimliklerine taşı.
-- [ ] `app/src/main/java/com/example/util/DateUtils.kt` içinde sabit `DAYS_SHORT_TR`, `DAYS_FULL_TR`, `MONTHS_SHORT_TR`, `MONTHS_FULL_TR` listelerini `java.time` / `Locale` tabanlı yerelleştirilmiş tarih biçimlendirmeye dönüştür.
-- [ ] `app/src/main/java/com/example/util/CurrencyUtils.kt` içindeki sabit `₺` formatını kaldır; `PlannerState` üzerine seçilebilir para birimi (`TRY`, `USD`, `EUR`, `GBP` — ilk açılışta cihaz locale'ine göre otomatik varsayılan) ekle.
-- [ ] Tüm ekranlar (`ui/screens/*.kt`), bileşenler (`ui/components/*.kt`), bildirimler (`notifications/*.kt`) ve widget (`widget/ZenQuickWidgetProvider.kt`) metinlerini `stringResource` / `context.getString` üzerinden oku; `SettingsScreen` içine uygulama içi dil seçici (`Sistem / English / Türkçe`) ekle.
-- [ ] **Doğrulama:** `./gradlew lintDebug` çalıştırılmalı; Kotlin ekran ve bileşen dosyalarında kullanıcıya dönük sabit Türkçe string kalmadığı doğrulanmalı.
+- [x] `app/src/main/res/values/strings.xml` dosyasını **İngilizce (varsayılan)** hale getir; `app/src/main/res/values-tr/strings.xml` dosyasını **Türkçe** olarak oluştur.
+- [x] `app/src/main/java/com/example/model/PlannerModels.kt` içindeki enum'ların serileştirilen adlarını koru (gerekirse `@SerialName` ekle), UI'da görünen `.label` string'lerini `@StringRes` kimliklerine taşı.
+- [x] `app/src/main/java/com/example/util/DateUtils.kt` içinde sabit `DAYS_SHORT_TR`, `DAYS_FULL_TR`, `MONTHS_SHORT_TR`, `MONTHS_FULL_TR` listelerini `java.time` / `Locale` tabanlı yerelleştirilmiş tarih biçimlendirmeye dönüştür.
+- [x] `app/src/main/java/com/example/util/CurrencyUtils.kt` içindeki sabit `₺` formatını kaldır; `PlannerState` üzerine seçilebilir para birimi (`TRY`, `USD`, `EUR`, `GBP` — ilk açılışta cihaz locale'ine göre otomatik varsayılan) ekle.
+- [x] Tüm ekranlar (`ui/screens/*.kt`), bileşenler (`ui/components/*.kt`), bildirimler (`notifications/*.kt`) ve widget (`widget/ZenQuickWidgetProvider.kt`) metinlerini `stringResource` / `context.getString` üzerinden oku; `SettingsScreen` içine uygulama içi dil seçici (`Sistem / English / Türkçe`) ekle.
+- [x] **Ek UX İyileştirmeleri (Tek El & Sezgisel Kullanım):**
+  - `Plan` sekmesi altındaki `İş` (`WorkScreen`) sekmesini birleşik **Görevler / Tasks** ekranına (`Tümü | İş | Özel` kategori filtresi + `Seçili Gün | Bu Hafta`) dönüştür.
+  - Tüm `ModalBottomSheet` pencerelerini tam yükseklik (`skipPartiallyExpanded = true`), koyu scrim, kaydırılabilir gövde ve sabit alt aksiyon footer'ı ile %40 kırpılmadan kurtar; modallar/kutlama açıkken ana ekrana `10.dp` animasyonlu arka plan bulanıklığı ekle.
+  - `QuickAddSheet` içine hazır hızlı seçim çipleri (Görev, Program, Alışkanlık, Spor, Bakım, Not, Para birimi tutarları) ve **tek dokunuşta anında sepete eklenen Market temel listesi** (pencereyi kapatmadan) ekle.
+  - Modal üstüne modal açan `AlertDialog` yapılarını kaldır (`RemindersSheet` satır içi saat stepper'ı, `FinanceScreen` satır içi bütçe/hedef düzenleyici).
+- [x] **Doğrulama:** EN/TR XML çift yönlü anahtar & yer tutucu tutarlılığı, sıfır eski Türkçe/TRY/AlertDialog taraması, `ModalBottomSheet` ayarları ve Kotlin sözdizimi/import uyumu statik Python denetimiyle doğrulandı *(not: çevrimdışı VM nedeniyle yerel `./gradlew lintDebug` çalıştırılamadığı için derleme/lint push/merge sonrası GitHub Actions CI üzerinde doğrulanacak)*.
 
 ---
 

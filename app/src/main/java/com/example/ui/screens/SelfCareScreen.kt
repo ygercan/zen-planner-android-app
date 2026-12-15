@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.RoutinePeriod
 import com.example.model.RoutineStep
 import com.example.ui.components.*
@@ -34,6 +36,7 @@ fun SelfCareScreen(
     val doneIds = uiState.currentDayLog.doneRoutineIds
     val doneCount = steps.count { doneIds.contains(it.id) }
     val pct = uiState.metrics.selfCarePct
+    val deletedStepMsg = stringResource(R.string.selfcare_undo_step)
 
     LazyColumn(
         modifier = Modifier
@@ -50,16 +53,20 @@ fun SelfCareScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("GÜNLÜK BAKIM RİTÜELİ", style = MaterialTheme.typography.labelSmall, color = colors.inkMuted)
                         Text(
-                            text = "$doneCount / ${steps.size} adım tamamlandı",
+                            text = stringResource(R.string.selfcare_eyebrow),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted
+                        )
+                        Text(
+                            text = stringResource(R.string.selfcare_done_summary, doneCount, steps.size),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.inkPrimary
                         )
                     }
                     Surface(shape = CircleShape, color = colors.pastelLavender) {
                         Text(
-                            text = "%$pct",
+                            text = stringResource(R.string.today_pct_badge, pct),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.accentSelfCare,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -76,7 +83,7 @@ fun SelfCareScreen(
             item(key = "routine_${period.name}") {
                 ZenCard(accentGlow = colors.accentSelfCare) {
                     SectionHeaderRow(
-                        title = period.label,
+                        title = stringResource(period.labelRes),
                         badgeText = "${group.count { doneIds.contains(it.id) }}/${group.size}",
                         accent = colors.accentSelfCare,
                         softAccent = colors.pastelLavender
@@ -85,10 +92,10 @@ fun SelfCareScreen(
                     if (group.isEmpty()) {
                         ZenEmptyState(
                             icon = Icons.Outlined.Spa,
-                            title = "Bu dönem için adım yok",
-                            subtitle = "+ butonundan bakım adımı ekle",
+                            title = stringResource(R.string.selfcare_empty_title),
+                            subtitle = stringResource(R.string.selfcare_empty_sub),
                             accentColor = colors.accentSelfCare,
-                            actionLabel = "Adım Ekle",
+                            actionLabel = stringResource(R.string.selfcare_add_cta),
                             onAction = onQuickAdd
                         )
                     } else {
@@ -101,7 +108,7 @@ fun SelfCareScreen(
                                     onToggle = { viewModel.toggleRoutineStep(step.id) },
                                     onDelete = {
                                         viewModel.deleteRoutineStep(step.id)
-                                        onDeletedWithUndo("Bakım adımı silindi")
+                                        onDeletedWithUndo(deletedStepMsg)
                                     },
                                     onLongClick = { onLongPress(LongPressItem.Routine(step)) }
                                 )
@@ -164,7 +171,7 @@ private fun SwipeableRoutineRow(
             }
             Surface(shape = CircleShape, color = colors.pastelLavender) {
                 Text(
-                    text = step.tag.label,
+                    text = stringResource(step.tag.labelRes),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.accentSelfCare,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)

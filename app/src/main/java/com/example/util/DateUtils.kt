@@ -3,6 +3,7 @@ package com.example.util
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.example.model.WeekDayInfo
+import java.text.DateFormatSymbols
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -24,6 +25,56 @@ object DateUtils {
         "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
         "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
     )
+
+    val DAYS_SHORT_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val DAYS_FULL_EN = listOf(
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+    )
+    val MONTHS_SHORT_EN = listOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    )
+    val MONTHS_FULL_EN = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+
+    fun shortDayNames(locale: Locale = Locale.getDefault()): List<String> {
+        val lang = locale.language.lowercase(Locale.US)
+        if (lang == "tr") return DAYS_SHORT_TR
+        if (lang == "en") return DAYS_SHORT_EN
+        val raw = DateFormatSymbols(locale).shortWeekdays
+        // Calendar indices: 2=Mon..7=Sat, 1=Sun
+        return listOf(raw[2], raw[3], raw[4], raw[5], raw[6], raw[7], raw[1]).map {
+            it.ifBlank { DAYS_SHORT_EN[0] }
+        }
+    }
+
+    fun fullDayNames(locale: Locale = Locale.getDefault()): List<String> {
+        val lang = locale.language.lowercase(Locale.US)
+        if (lang == "tr") return DAYS_FULL_TR
+        if (lang == "en") return DAYS_FULL_EN
+        val raw = DateFormatSymbols(locale).weekdays
+        return listOf(raw[2], raw[3], raw[4], raw[5], raw[6], raw[7], raw[1]).map {
+            it.ifBlank { DAYS_FULL_EN[0] }
+        }
+    }
+
+    fun shortMonthNames(locale: Locale = Locale.getDefault()): List<String> {
+        val lang = locale.language.lowercase(Locale.US)
+        if (lang == "tr") return MONTHS_SHORT_TR
+        if (lang == "en") return MONTHS_SHORT_EN
+        val raw = DateFormatSymbols(locale).shortMonths
+        return (0..11).map { i -> raw.getOrNull(i)?.takeIf { it.isNotBlank() } ?: MONTHS_SHORT_EN[i] }
+    }
+
+    fun fullMonthNames(locale: Locale = Locale.getDefault()): List<String> {
+        val lang = locale.language.lowercase(Locale.US)
+        if (lang == "tr") return MONTHS_FULL_TR
+        if (lang == "en") return MONTHS_FULL_EN
+        val raw = DateFormatSymbols(locale).months
+        return (0..11).map { i -> raw.getOrNull(i)?.takeIf { it.isNotBlank() } ?: MONTHS_FULL_EN[i] }
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun parseLocalDateApi26(iso: String): LocalDate {
@@ -76,7 +127,7 @@ object DateUtils {
         return formatIsoDate(cal)
     }
 
-    /** 0 = Pazartesi .. 6 = Pazar */
+    /** 0 = Monday/Pazartesi .. 6 = Sunday/Pazar */
     fun getDayOfWeekIndex(iso: String): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return parseLocalDateApi26(iso).dayOfWeek.value - 1
@@ -86,27 +137,38 @@ object DateUtils {
         return (calDay + 5) % 7
     }
 
-    fun formatShortDayLabel(iso: String): String {
+    fun formatShortDayLabel(iso: String, locale: Locale = Locale.getDefault()): String {
+        val months = shortMonthNames(locale)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val date = parseLocalDateApi26(iso)
             val monthIdx = (date.monthValue - 1).coerceIn(0, 11)
-            return "${date.dayOfMonth} ${MONTHS_SHORT_TR[monthIdx]}"
+            return if (locale.language.lowercase(Locale.US) == "tr") {
+                "${date.dayOfMonth} ${months[monthIdx]}"
+            } else {
+                "${months[monthIdx]} ${date.dayOfMonth}"
+            }
         }
         val cal = parseIsoDate(iso)
         val day = cal.get(Calendar.DAY_OF_MONTH)
         val monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
-        return "$day ${MONTHS_SHORT_TR[monthIdx]}"
+        return if (locale.language.lowercase(Locale.US) == "tr") {
+            "$day ${months[monthIdx]}"
+        } else {
+            "${months[monthIdx]} $day"
+        }
     }
 
-    fun getWeekDays(anchorIso: String): List<WeekDayInfo> {
+    fun getWeekDays(anchorIso: String, locale: Locale = Locale.getDefault()): List<WeekDayInfo> {
+        val shortNames = shortDayNames(locale)
+        val fullNames = fullDayNames(locale)
         val monOffset = -getDayOfWeekIndex(anchorIso)
         val mondayIso = addDays(anchorIso, monOffset)
         return (0..6).map { i ->
             val iso = addDays(mondayIso, i)
             WeekDayInfo(
-                short = DAYS_SHORT_TR[i],
-                full = DAYS_FULL_TR[i],
-                dateLabel = formatShortDayLabel(iso),
+                short = shortNames[i],
+                full = fullNames[i],
+                dateLabel = formatShortDayLabel(iso, locale),
                 iso = iso
             )
         }
@@ -135,11 +197,11 @@ object DateUtils {
         return String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
     }
 
-    fun formatMonthLabel(monthKey: String): String {
+    fun formatMonthLabel(monthKey: String, locale: Locale = Locale.getDefault()): String {
         val parts = monthKey.split("-")
         val y = parts.getOrNull(0)?.toIntOrNull() ?: 2026
         val m = ((parts.getOrNull(1)?.toIntOrNull() ?: 1) - 1).coerceIn(0, 11)
-        return "${MONTHS_FULL_TR[m]} $y"
+        return "${fullMonthNames(locale)[m]} $y"
     }
 
     fun getDaysInMonth(year: Int, monthIndex0: Int): Int {
@@ -154,7 +216,7 @@ object DateUtils {
         return cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     }
 
-    /** Offset (0..6) where 0=Pzt..6=Paz for the 1st day of the given month */
+    /** Offset (0..6) where 0=Mon..6=Sun for the 1st day of the given month */
     fun getFirstDayOffset(year: Int, monthIndex0: Int): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val m = (monthIndex0 + 1).coerceIn(1, 12)
@@ -171,22 +233,38 @@ object DateUtils {
 
     fun parseIsoCalendar(iso: String): Calendar = parseIsoDate(iso)
 
-    fun formatTurkishLongDate(iso: String): String {
+    fun formatLongDate(iso: String, locale: Locale = Locale.getDefault()): String {
+        val isTr = locale.language.lowercase(Locale.US) == "tr"
+        val fullMonths = fullMonthNames(locale)
+        val shortMonths = shortMonthNames(locale)
+        val fullDays = fullDayNames(locale)
+        val shortDays = shortDayNames(locale)
+        val day: Int
+        val monthIdx: Int
+        val dayIdx: Int
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val date = parseLocalDateApi26(iso)
-            val monthIdx = (date.monthValue - 1).coerceIn(0, 11)
-            val dayIdx = (date.dayOfWeek.value - 1).coerceIn(0, 6)
-            return "${date.dayOfMonth} ${MONTHS_FULL_TR[monthIdx]}, ${DAYS_FULL_TR[dayIdx]}"
+            day = date.dayOfMonth
+            monthIdx = (date.monthValue - 1).coerceIn(0, 11)
+            dayIdx = (date.dayOfWeek.value - 1).coerceIn(0, 6)
+        } else {
+            val cal = parseIsoDate(iso)
+            day = cal.get(Calendar.DAY_OF_MONTH)
+            monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
+            dayIdx = getDayOfWeekIndex(iso).coerceIn(0, 6)
         }
-        val cal = parseIsoDate(iso)
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
-        val dayIdx = getDayOfWeekIndex(iso).coerceIn(0, 6)
-        return "$day ${MONTHS_FULL_TR[monthIdx]}, ${DAYS_FULL_TR[dayIdx]}"
+        return if (isTr) {
+            "$day ${fullMonths[monthIdx]}, ${fullDays[dayIdx]}"
+        } else {
+            "${shortDays[dayIdx]}, ${shortMonths[monthIdx]} $day"
+        }
     }
 
-    fun formatMonthYearTitle(year: Int, monthIndex0: Int): String {
-        return "${MONTHS_FULL_TR[monthIndex0.coerceIn(0, 11)]} $year"
+    fun formatTurkishLongDate(iso: String, locale: Locale = Locale.getDefault()): String =
+        formatLongDate(iso, locale)
+
+    fun formatMonthYearTitle(year: Int, monthIndex0: Int, locale: Locale = Locale.getDefault()): String {
+        return "${fullMonthNames(locale)[monthIndex0.coerceIn(0, 11)]} $year"
     }
 
     fun getMonthGrid(year: Int, monthIndex0: Int): List<String?> {

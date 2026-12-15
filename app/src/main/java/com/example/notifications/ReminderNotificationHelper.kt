@@ -20,6 +20,7 @@ import com.example.model.HabitBadgeId
 import com.example.model.HabitStreakEngine
 import com.example.model.PlannerState
 import com.example.util.DateUtils
+import com.example.util.forAppLanguage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import java.util.Calendar
@@ -84,10 +85,10 @@ object ReminderNotificationHelper {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Görev & Alışkanlık Hatırlatıcıları",
+                context.getString(R.string.notif_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Zamanlanmış görevler ve alışkanlıklar için tam zamanlı telefon bildirimleri"
+                description = context.getString(R.string.notif_channel_desc)
                 enableVibration(true)
                 enableLights(true)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
@@ -209,20 +210,27 @@ object ReminderNotificationHelper {
         return computeNextDailyTriggerMillis(hour, minute, skipToday = false, nowMillis = nowMillis, minLeadMillis = minLeadMillis)
     }
 
-    fun formatRemainingTime(triggerAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+    fun formatRemainingTime(
+        context: Context,
+        triggerAtMillis: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String {
         val diff = triggerAtMillis - nowMillis
-        if (diff <= 0L) return "Şimdi"
+        if (diff <= 0L) return context.getString(R.string.notif_now)
         val totalMinutes = ((diff + 59_999L) / 60_000L).toInt()
-        if (totalMinutes <= 1) return "1 dk içinde"
-        if (totalMinutes < 60) return "$totalMinutes dk sonra"
+        if (totalMinutes <= 1) return context.getString(R.string.notif_in_1m)
+        if (totalMinutes < 60) return context.getString(R.string.notif_in_m, totalMinutes)
 
         val hours = totalMinutes / 60
         val remMins = totalMinutes % 60
         if (hours < 24) {
-            return if (remMins == 0) "$hours sa sonra" else "$hours sa $remMins dk sonra"
+            return if (remMins == 0) {
+                context.getString(R.string.notif_in_h, hours)
+            } else {
+                context.getString(R.string.notif_in_hm, hours, remMins)
+            }
         }
 
-        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val targetCal = Calendar.getInstance().apply { timeInMillis = triggerAtMillis }
         val tomorrowCal = Calendar.getInstance().apply {
             timeInMillis = nowMillis
@@ -235,18 +243,20 @@ object ReminderNotificationHelper {
         if (targetCal.get(Calendar.YEAR) == tomorrowCal.get(Calendar.YEAR) &&
             targetCal.get(Calendar.DAY_OF_YEAR) == tomorrowCal.get(Calendar.DAY_OF_YEAR)
         ) {
-            return "Yarın $timeLabel"
+            return context.getString(R.string.notif_tomorrow, timeLabel)
         }
 
         val days = (diff / 86_400_000L).toInt().coerceAtLeast(1)
-        return "$days gün sonra • $timeLabel"
+        return context.getString(R.string.notif_in_days, days, timeLabel)
     }
 
     fun getUpcomingScheduledReminders(
+        context: Context,
         state: PlannerState,
         nowMillis: Long = System.currentTimeMillis()
     ): List<ScheduledReminderInfo> {
         if (!state.remindersEnabled) return emptyList()
+        val lctx = context.forAppLanguage(state.appLanguage)
         val todayIso = DateUtils.getTodayIso()
         val weekDays = DateUtils.getWeekDays(todayIso)
         val result = mutableListOf<ScheduledReminderInfo>()
@@ -258,7 +268,7 @@ object ReminderNotificationHelper {
                     id = "daily_task",
                     targetType = ReminderTargetType.TASK,
                     itemId = null,
-                    title = "Günlük Görev Hatırlatıcısı",
+                    title = lctx.getString(R.string.notif_daily_task_title),
                     timeText = state.dailyTaskReminderTime,
                     triggerAtMillis = trigger,
                     isDailySummary = true
@@ -276,7 +286,7 @@ object ReminderNotificationHelper {
                     id = "daily_habit",
                     targetType = ReminderTargetType.HABIT,
                     itemId = null,
-                    title = "Alışkanlık Serisi Hatırlatıcısı",
+                    title = lctx.getString(R.string.notif_daily_habit_title),
                     timeText = state.dailyHabitReminderTime,
                     triggerAtMillis = trigger,
                     isDailySummary = true
@@ -341,7 +351,8 @@ object ReminderNotificationHelper {
         minLeadMillis: Long = 2_000L
     ) {
         val appContext = context.applicationContext
-        ensureChannel(appContext)
+        val lctx = appContext.forAppLanguage(state.appLanguage)
+        ensureChannel(lctx)
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val prefs = appContext.getSharedPreferences(PREFS_ALARMS, Context.MODE_PRIVATE)
         val previousCodes = prefs.getStringSet(KEY_ACTIVE_CODES, emptySet())
@@ -372,8 +383,8 @@ object ReminderNotificationHelper {
                 triggerAtMillis = computeNextDailyTriggerMillis(h, m, skipToday = false, nowMillis = nowMillis, minLeadMillis = minLeadMillis),
                 targetType = ReminderTargetType.TASK,
                 itemId = null,
-                title = "Günlük Görev Hatırlatıcısı",
-                body = "Bugünkü odak görevlerini kontrol etme zamanı."
+                title = lctx.getString(R.string.notif_daily_task_title),
+                body = lctx.getString(R.string.notif_daily_task_fallback_body)
             )
         }
 
@@ -390,8 +401,8 @@ object ReminderNotificationHelper {
                 triggerAtMillis = computeNextDailyTriggerMillis(h, m, skipToday = allHabitsDoneToday, nowMillis = nowMillis, minLeadMillis = minLeadMillis),
                 targetType = ReminderTargetType.HABIT,
                 itemId = null,
-                title = "Alışkanlık Serini Koru!",
-                body = "Gün bitmeden alışkanlıklarını işaretleyip serini sürdür."
+                title = lctx.getString(R.string.notif_daily_habit_title),
+                body = lctx.getString(R.string.notif_daily_habit_fallback_body)
             )
         }
 
@@ -415,7 +426,7 @@ object ReminderNotificationHelper {
                     ),
                     targetType = ReminderTargetType.TASK,
                     itemId = task.id,
-                    title = "Görev Hatırlatıcısı • ${task.reminderTime}",
+                    title = lctx.getString(R.string.notif_task_title_at, task.reminderTime.orEmpty()),
                     body = task.title
                 )
             }
@@ -441,7 +452,7 @@ object ReminderNotificationHelper {
                     ),
                     targetType = ReminderTargetType.HABIT,
                     itemId = habit.id,
-                    title = "Alışkanlık Hatırlatıcısı • ${habit.reminderTime}",
+                    title = lctx.getString(R.string.notif_habit_title_at, habit.reminderTime.orEmpty()),
                     body = habit.name
                 )
             }
@@ -530,6 +541,7 @@ object ReminderNotificationHelper {
     }
 
     fun buildDailyNotificationPayload(
+        context: Context,
         state: PlannerState,
         targetType: ReminderTargetType
     ): ReminderPayload? {
@@ -543,22 +555,22 @@ object ReminderNotificationHelper {
                 val topTask = focusList.firstOrNull()
                 if (topTask != null) {
                     val countLabel = if (focusList.size == 1) {
-                        "1 bekleyen görevin var"
+                        context.getString(R.string.notif_pending_task_one)
                     } else {
-                        "${focusList.size} bekleyen görevin var"
+                        context.getString(R.string.notif_pending_task_many, focusList.size)
                     }
                     ReminderPayload(
                         targetType = ReminderTargetType.TASK,
                         targetItemId = topTask.id,
-                        title = "Görev Hatırlatıcısı • $countLabel",
+                        title = context.getString(R.string.notif_daily_task_active_title, countLabel),
                         body = topTask.title
                     )
                 } else {
                     ReminderPayload(
                         targetType = ReminderTargetType.TASK,
                         targetItemId = null,
-                        title = "Günlük Plan Kontrolü",
-                        body = "Bugün için bekleyen görevin yok — yeni plan eklemek için dokun."
+                        title = context.getString(R.string.notif_daily_check_empty_title),
+                        body = context.getString(R.string.notif_daily_check_empty_body)
                     )
                 }
             }
@@ -570,27 +582,27 @@ object ReminderNotificationHelper {
                 if (topHabit != null) {
                     val stats = HabitStreakEngine.computeStats(topHabit, todayIso, weekDays)
                     val detail = if (stats.currentStreak > 0) {
-                        "${topHabit.name} (${stats.currentStreak} günlük serini koru)"
+                        context.getString(R.string.notif_habit_streak_cta, topHabit.name, stats.currentStreak)
                     } else {
                         topHabit.name
                     }
                     val countLabel = if (pendingHabits.size == 1) {
-                        "1 alışkanlık bekliyor"
+                        context.getString(R.string.notif_pending_habit_one)
                     } else {
-                        "${pendingHabits.size} alışkanlık bekliyor"
+                        context.getString(R.string.notif_pending_habit_many, pendingHabits.size)
                     }
                     ReminderPayload(
                         targetType = ReminderTargetType.HABIT,
                         targetItemId = topHabit.id,
-                        title = "Alışkanlık Hatırlatıcısı • $countLabel",
+                        title = context.getString(R.string.notif_daily_habit_active_title, countLabel),
                         body = detail
                     )
                 } else if (state.habits.isEmpty()) {
                     ReminderPayload(
                         targetType = ReminderTargetType.HABIT,
                         targetItemId = null,
-                        title = "Alışkanlık Zamanı",
-                        body = "Günlük ritmini oluşturmak için yeni bir alışkanlık ekle."
+                        title = context.getString(R.string.notif_habit_empty_title),
+                        body = context.getString(R.string.notif_habit_empty_body)
                     )
                 } else {
                     // All habits are already completed for today — no unnecessary notification
@@ -648,7 +660,11 @@ object ReminderNotificationHelper {
                 completeIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val actionText = if (targetType == ReminderTargetType.TASK) "Tamamla" else "Bugünü İşaretle"
+            val actionText = if (targetType == ReminderTargetType.TASK) {
+                context.getString(R.string.notif_action_complete)
+            } else {
+                context.getString(R.string.notif_action_mark_today)
+            }
             builder.addAction(0, actionText, completePending)
         }
 
@@ -666,7 +682,7 @@ object ReminderNotificationHelper {
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        builder.addAction(0, "15 dk Ertele", snoozePending)
+        builder.addAction(0, context.getString(R.string.notif_action_snooze), snoozePending)
 
         return try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())

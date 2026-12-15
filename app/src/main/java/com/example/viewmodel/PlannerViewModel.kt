@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.PlannerRepository
 import com.example.data.SeedData
 import com.example.model.*
@@ -18,6 +19,9 @@ import com.example.update.UpdateInstallBus
 import com.example.update.UpdateState
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.util.forAppLanguage
+import com.example.util.resolveLocale
+import com.example.util.systemPreferredLocale
 import com.example.widget.ZenQuickWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -46,6 +51,7 @@ data class PlannerUiState(
 
 class PlannerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = PlannerRepository(application.applicationContext)
+    private val systemLocale: Locale = systemPreferredLocale(application.applicationContext)
 
     private var lastKnownTodayIso: String = DateUtils.getTodayIso()
 
@@ -73,6 +79,9 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     private val persistenceDispatcher = Dispatchers.IO.limitedParallelism(1)
     private var lastUndoSnapshot: PlannerState? = null
+
+    private fun localizedContext(state: PlannerState = _uiState.value.planner): Context =
+        getApplication<Application>().forAppLanguage(state.appLanguage)
 
     init {
         val initialPlanner = _uiState.value.planner
@@ -102,7 +111,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                     is InstallEvent.NeedsConfirmation -> Unit
                     is InstallEvent.Succeeded -> {
                         _updateState.value = UpdateState.UpToDate(BuildConfig.VERSION_NAME)
-                        _reminderFeedback.tryEmit("Güncelleme başarıyla kuruldu ✓")
+                        _reminderFeedback.tryEmit(localizedContext().getString(R.string.upd_install_succeeded_toast))
                     }
                     is InstallEvent.Failed -> {
                         val currentRelease = when (val curr = _updateState.value) {
@@ -189,7 +198,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         } else {
             normalizedModules.firstOrNull { it.enabled }?.id ?: TabId.TODAY
         }
-        val weekDays = DateUtils.getWeekDays(selectedDateIso)
+        val effectiveLocale = cleanState.appLanguage.resolveLocale(systemLocale)
+        val weekDays = DateUtils.getWeekDays(selectedDateIso, effectiveLocale)
         val dayIdx = DateUtils.getDayOfWeekIndex(selectedDateIso)
         val dayMetrics = weekDays.mapIndexed { idx, info -> computeDayMetrics(cleanState, info.iso, idx) }
         val metrics = dayMetrics.getOrElse(dayIdx) { PlannerMetrics() }
@@ -352,6 +362,16 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun setThemeMode(mode: ThemeMode) {
         mutate { it.copy(themeMode = mode) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        mutate { it.copy(appLanguage = language) }
+    }
+
+    fun setCurrencyCode(code: String) {
+        val locale = _uiState.value.planner.appLanguage.resolveLocale(systemLocale)
+        val resolved = AppCurrency.fromCodeOrDefault(code, locale).code
+        mutate { it.copy(currencyCode = resolved) }
     }
 
     // Tasks
@@ -698,19 +718,31 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     fun createNote(): String {
         val id = uid("n")
         mutate { s ->
-            s.copy(notes = listOf(NotePage(id, "Başlıksız Not", "", NoteFontFamily.SANS, "Az önce")) + s.notes)
+            val ctx = localizedContext(s)
+            s.copy(
+                notes = listOf(
+                    NotePage(
+                        id,
+                        ctx.getString(R.string.notes_untitled),
+                        "",
+                        NoteFontFamily.SANS,
+                        ctx.getString(R.string.notes_just_now)
+                    )
+                ) + s.notes
+            )
         }
         return id
     }
 
     fun updateNote(id: String, title: String? = null, content: String? = null, fontFamily: NoteFontFamily? = null) {
         mutate { s ->
+            val justNow = localizedContext(s).getString(R.string.notes_just_now)
             s.copy(notes = s.notes.map {
                 if (it.id == id) it.copy(
                     title = title ?: it.title,
                     content = content ?: it.content,
                     fontFamily = fontFamily ?: it.fontFamily,
-                    updatedAt = "Az önce"
+                    updatedAt = justNow
                 ) else it
             })
         }
@@ -897,7 +929,9 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 autoCheckUpdates = prev.autoCheckUpdates,
                 remindersEnabled = prev.remindersEnabled,
                 dailyTaskReminderTime = prev.dailyTaskReminderTime,
-                dailyHabitReminderTime = prev.dailyHabitReminderTime
+                dailyHabitReminderTime = prev.dailyHabitReminderTime,
+                appLanguage = prev.appLanguage,
+                currencyCode = prev.currencyCode
             )
         }
     }
@@ -967,7 +1001,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             if (!silent) {
                 _updateState.value = UpdateState.Checking
             }
-            val result = AppUpdateManager.checkLatestRelease(repo, BuildConfig.VERSION_NAME)
+            val result = AppUpdateManager.checkLatestRelease(localizedContext(), repo, BuildConfig.VERSION_NAME)
             if (silent) {
                 if (result is UpdateState.Available) {
                     _updateBannerDismissed.value = false
@@ -993,7 +1027,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _updateState.value = UpdateState.Downloading(release, 0f, 0L, release.apkSizeBytes)
             val result = AppUpdateManager.downloadApk(
-                context = context.applicationContext,
+                context = localizedContext(),
                 release = release
             ) { pct, downloaded, total ->
                 _updateState.value = UpdateState.Downloading(release, pct, downloaded, total)
@@ -1004,7 +1038,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 },
                 onFailure = { err ->
                     _updateState.value = UpdateState.Error(
-                        err.message ?: "Güncelleme paketi indirilemedi.",
+                        err.message ?: localizedContext().getString(R.string.upd_download_failed),
                         release
                     )
                 }
@@ -1028,24 +1062,25 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         release: com.example.update.ReleaseInfo,
         file: java.io.File
     ) {
+        val lctx = localizedContext()
         when (val check = AppUpdateManager.verifyDownloadedApk(context.applicationContext, file)) {
             is ApkPrecheckResult.SignatureMismatch -> {
                 _updateState.value = UpdateState.Error(
-                    "İmza uyuşmazlığı tespit edildi (Mevcut: ${check.installedShort} ≠ Yeni: ${check.apkShort}). GitHub Secrets altına sabit ANDROID_KEYSTORE_BASE64 eklenmediği için her derleme farklı imza üretiyor. Verilerinizi yedekleyip mevcut uygulamayı kaldırarak yeni sürümü kurabilirsiniz.",
+                    lctx.getString(R.string.upd_sig_mismatch, check.installedShort, check.apkShort),
                     release
                 )
                 return
             }
             is ApkPrecheckResult.VersionDowngrade -> {
                 _updateState.value = UpdateState.Error(
-                    "İndirilen APK sürüm kodu (${check.apkCode}) mevcut sürümden (${check.installedCode}) düşük olduğu için kurulamıyor.",
+                    lctx.getString(R.string.upd_version_downgrade, check.apkCode, check.installedCode),
                     release
                 )
                 return
             }
             is ApkPrecheckResult.PackageMismatch -> {
                 _updateState.value = UpdateState.Error(
-                    "APK paket kimliği uyuşmuyor (${check.apkPackage}).",
+                    lctx.getString(R.string.upd_package_mismatch, check.apkPackage),
                     release
                 )
                 return
@@ -1064,7 +1099,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             }
             InstallLaunchResult.FAILED -> {
                 _updateState.value = UpdateState.Error(
-                    "Yükleyici başlatılamadı. Tekrar deneyin veya GitHub'dan indirin.",
+                    lctx.getString(R.string.upd_installer_launch_failed),
                     release
                 )
             }

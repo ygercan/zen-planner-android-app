@@ -1,9 +1,14 @@
 package com.example.model
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.util.DateUtils
 
 enum class HabitBadgeId(
     val storageKey: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
     val title: String,
     val subtitle: String,
     val requirementLabel: String,
@@ -11,6 +16,8 @@ enum class HabitBadgeId(
 ) {
     FIRST_SPARK(
         storageKey = "first_spark",
+        titleRes = R.string.badge_first_spark_title,
+        subtitleRes = R.string.badge_first_spark_sub,
         title = "İlk Kıvılcım",
         subtitle = "İlk alışkanlık adımını tamamlayarak zinciri başlattın.",
         requirementLabel = "1 gün seri",
@@ -18,6 +25,8 @@ enum class HabitBadgeId(
     ),
     THREE_DAY_FLOW(
         storageKey = "three_day_flow",
+        titleRes = R.string.badge_three_day_flow_title,
+        subtitleRes = R.string.badge_three_day_flow_sub,
         title = "3 Gün Akışı",
         subtitle = "Üst üste 3 gün boyunca ritmini hiç bozmadın.",
         requirementLabel = "3 gün seri",
@@ -25,6 +34,8 @@ enum class HabitBadgeId(
     ),
     WEEK_MASTER(
         storageKey = "week_master",
+        titleRes = R.string.badge_week_master_title,
+        subtitleRes = R.string.badge_week_master_sub,
         title = "Hafta Ustası",
         subtitle = "Tam 7 gün kesintisiz seriyle güçlü bir rutin kurdun.",
         requirementLabel = "7 gün seri",
@@ -32,6 +43,8 @@ enum class HabitBadgeId(
     ),
     PERFECT_DAY(
         storageKey = "perfect_day",
+        titleRes = R.string.badge_perfect_day_title,
+        subtitleRes = R.string.badge_perfect_day_sub,
         title = "Tam Gün Dengesi",
         subtitle = "Bugün tüm alışkanlıklarını eksiksiz tamamladın.",
         requirementLabel = "Tüm alışkanlıklar",
@@ -39,6 +52,8 @@ enum class HabitBadgeId(
     ),
     FOURTEEN_RHYTHM(
         storageKey = "fourteen_rhythm",
+        titleRes = R.string.badge_fourteen_rhythm_title,
+        subtitleRes = R.string.badge_fourteen_rhythm_sub,
         title = "14 Gün Ritmi",
         subtitle = "İki haftalık istikrarla alışkanlığını kalıcı hale getirdin.",
         requirementLabel = "14 gün seri",
@@ -46,6 +61,8 @@ enum class HabitBadgeId(
     ),
     CONSISTENCY_25(
         storageKey = "consistency_25",
+        titleRes = R.string.badge_consistency_25_title,
+        subtitleRes = R.string.badge_consistency_25_sub,
         title = "25 Tik Disiplini",
         subtitle = "Toplam 25 alışkanlık tamamlamasıyla gerçek bir disiplin inşa ettin.",
         requirementLabel = "25 toplam tik",
@@ -122,6 +139,16 @@ object HabitStreakEngine {
         )
     }
 
+    fun milestoneTitle(context: Context, streak: Int): String = when {
+        streak < 3 -> context.getString(HabitBadgeId.THREE_DAY_FLOW.titleRes)
+        streak < 7 -> context.getString(HabitBadgeId.WEEK_MASTER.titleRes)
+        streak < 14 -> context.getString(HabitBadgeId.FOURTEEN_RHYTHM.titleRes)
+        else -> {
+            val target = ((streak / 7) + 1) * 7
+            context.getString(R.string.milestone_legend, target)
+        }
+    }
+
     private fun computeLongestRun(dates: Set<String>): Int {
         if (dates.isEmpty()) return 0
         val sorted = dates.sorted()
@@ -161,6 +188,28 @@ object HabitStreakEngine {
         if (maxStreak >= 14) earned.add(HabitBadgeId.FOURTEEN_RHYTHM)
         if (totalTicks >= 25) earned.add(HabitBadgeId.CONSISTENCY_25)
         return earned
+    }
+
+    fun badgeProgressText(
+        context: Context,
+        badge: HabitBadgeId,
+        habits: List<HabitItem>,
+        todayIso: String = DateUtils.getTodayIso()
+    ): String {
+        val weekDays = DateUtils.getWeekDays(todayIso)
+        val allStats = habits.map { computeStats(it, todayIso, weekDays) }
+        val maxStreak = allStats.maxOfOrNull { maxOf(it.currentStreak, it.bestStreak) } ?: 0
+        val totalTicks = allStats.sumOf { it.totalCompletions }
+        val todayDoneCount = allStats.count { it.isTodayCompleted }
+
+        return when (badge) {
+            HabitBadgeId.FIRST_SPARK -> context.getString(R.string.badge_progress_days, minOf(maxStreak, 1), 1)
+            HabitBadgeId.THREE_DAY_FLOW -> context.getString(R.string.badge_progress_days, minOf(maxStreak, 3), 3)
+            HabitBadgeId.WEEK_MASTER -> context.getString(R.string.badge_progress_days, minOf(maxStreak, 7), 7)
+            HabitBadgeId.PERFECT_DAY -> context.getString(R.string.badge_progress_today, todayDoneCount, habits.size.coerceAtLeast(1))
+            HabitBadgeId.FOURTEEN_RHYTHM -> context.getString(R.string.badge_progress_days, minOf(maxStreak, 14), 14)
+            HabitBadgeId.CONSISTENCY_25 -> context.getString(R.string.badge_progress_ticks, minOf(totalTicks, 25), 25)
+        }
     }
 
     fun badgeProgressText(

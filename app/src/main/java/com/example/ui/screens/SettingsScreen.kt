@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -34,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.model.AppCurrency
+import com.example.model.AppLanguage
 import com.example.model.TabId
 import com.example.model.ThemeMode
 import com.example.ui.components.*
@@ -41,6 +44,8 @@ import com.example.ui.theme.ZenTheme
 import com.example.update.AppUpdateManager
 import com.example.update.UpdateState
 import com.example.util.DateUtils
+import com.example.util.LocalAppCurrency
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 import com.example.widget.ZenQuickWidgetProvider
@@ -57,6 +62,8 @@ fun SettingsScreen(
 ) {
     val colors = ZenTheme.colors
     val context = LocalContext.current
+    val appLocale = LocalAppLocale.current
+    val effectiveCurrency = LocalAppCurrency.current
     val haptic = LocalHapticFeedback.current
     val signingShort = remember { AppUpdateManager.getInstalledSigningShort(context) }
     @Suppress("DEPRECATION")
@@ -80,9 +87,9 @@ fun SettingsScreen(
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(viewModel.exportJsonString().toByteArray(Charsets.UTF_8))
                 }
-                backupFeedback = "Yedek .json dosyası olarak kaydedildi." to true
+                backupFeedback = context.getString(R.string.settings_backup_save_ok) to true
             } catch (_: Exception) {
-                backupFeedback = "Dosya kaydedilemedi." to false
+                backupFeedback = context.getString(R.string.settings_backup_save_err) to false
             }
         }
     }
@@ -96,19 +103,19 @@ fun SettingsScreen(
                 if (!raw.isNullOrBlank() && viewModel.importJsonString(raw)) {
                     importText = ""
                     importExpanded = false
-                    backupFeedback = "Yedek dosyası başarıyla geri yüklendi." to true
+                    backupFeedback = context.getString(R.string.settings_backup_restore_ok) to true
                 } else {
-                    backupFeedback = "Seçilen dosya geçerli bir yedek değil." to false
+                    backupFeedback = context.getString(R.string.settings_backup_open_invalid) to false
                 }
             } catch (_: Exception) {
-                backupFeedback = "Dosya okunamadı." to false
+                backupFeedback = context.getString(R.string.settings_backup_open_err) to false
             }
         }
     }
 
     val defaultRepo = state.githubRepo.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
     var repoInput by remember(defaultRepo) { mutableStateOf(defaultRepo) }
-    var repoFeedback by remember { mutableStateOf<String?>(null) }
+    var repoFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     val totalRecords = state.tasks.size +
         state.habits.size +
@@ -142,7 +149,7 @@ fun SettingsScreen(
             ) {
                 FrostedIconButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Ayarlardan çık",
+                    contentDescription = stringResource(R.string.cd_back_exit_settings),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onBack()
@@ -151,14 +158,14 @@ fun SettingsScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Ayarlar",
+                        text = stringResource(R.string.nav_settings),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.inkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Modüller, yedekleme ve tercihler",
+                        text = stringResource(R.string.settings_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkMuted,
                         maxLines = 1,
@@ -178,901 +185,1064 @@ fun SettingsScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-        // 1. Hero Summary Card
-        item(key = "settings_hero") {
-            ZenCard(accentGlow = colors.accentWork, showDotGrid = true) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.pastelSage),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Ayarlar",
-                                tint = colors.accentWork,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "KONTROL MERKEZİ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted
-                            )
-                            Text(
-                                text = "$enabledCount/${modules.size} Modül Aktif",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = colors.inkPrimary
-                            )
-                            Text(
-                                text = "$totalRecords kayıt cihazda güvenle saklanıyor",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkMuted
-                            )
-                        }
-                    }
-
-                    Surface(shape = CircleShape, color = colors.pastelSage) {
-                        Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.accentWork,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 2. Modules On/Off Card
-        item(key = "settings_modules") {
-            ZenCard(accentGlow = colors.accentSelfCare) {
-                SectionHeaderRow(
-                    title = "Yaşam Modülleri",
-                    badgeText = "$enabledCount/${modules.size}",
-                    accent = colors.accentSelfCare,
-                    softAccent = colors.pastelLavender
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Alt çubukta 4 ana sekme (Bugün, Plan, Ritim, Kasa) yer alır. İstediğin alt modülleri buradan açıp kapatabilirsin.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted
-                )
-                Spacer(Modifier.height(12.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    modules.forEach { mod ->
-                        val isAlwaysActive = mod.id == TabId.TODAY || (mod.enabled && enabledCount <= 1)
-                        val hub = NavHub.forTab(mod.id)
-                        val accent = tabAccent(mod.id, colors)
-                        val softTint = tabPastelTint(mod.id, colors)
-                        val placementLabel = if (!mod.enabled) "Kapalı" else "${hub.label} sekmesi"
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(colors.surfaceSoft)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("module_setting_${mod.id.name.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (mod.enabled) softTint else colors.subtle),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = tabIcon(mod.id),
-                                    contentDescription = null,
-                                    tint = if (mod.enabled) accent else colors.inkMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mod.label,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (mod.enabled) colors.inkPrimary else colors.inkMuted,
-                                    textDecoration = if (mod.enabled) TextDecoration.None else TextDecoration.LineThrough,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = placementLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = if (mod.enabled) accent else colors.inkMuted
-                                )
-                            }
-
-                            Switch(
-                                checked = mod.enabled,
-                                onCheckedChange = {
-                                    if (!isAlwaysActive) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.toggleModuleEnabled(mod.id)
-                                    }
-                                },
-                                enabled = !isAlwaysActive,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.cardSolid,
-                                    checkedTrackColor = accent
-                                ),
-                                modifier = Modifier.testTag("module_toggle_${mod.id.name.lowercase()}")
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Appearance & Goals Card
-        item(key = "settings_appearance_goals") {
-            ZenCard(accentGlow = colors.accentWater) {
-                SectionHeaderRow(
-                    title = "Görünüm & Hedefler",
-                    badgeText = state.themeMode.label,
-                    accent = colors.accentWater,
-                    softAccent = colors.pastelSky
-                )
-                Spacer(Modifier.height(12.dp))
-
-                Text("Tema", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceSoft)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ThemeMode.entries.forEach { mode ->
-                        ZenPillButton(
-                            label = mode.label,
-                            selected = state.themeMode == mode,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.setThemeMode(mode)
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SettingsGoalStepperCard(
-                        label = "Günlük Su",
-                        valueText = "${state.waterGoal} bardak",
-                        onMinus = { viewModel.setGoals(state.waterGoal - 1, state.weeklyWorkoutGoal) },
-                        onPlus = { viewModel.setGoals(state.waterGoal + 1, state.weeklyWorkoutGoal) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SettingsGoalStepperCard(
-                        label = "Haftalık Spor",
-                        valueText = "${state.weeklyWorkoutGoal} gün",
-                        onMinus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal - 1) },
-                        onPlus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal + 1) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SettingsGoalStepperCard(
-                        label = "Gün Doğumu",
-                        valueText = formatMinutesAsClock(state.dayStartMinutes),
-                        onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes - 30, state.dayEndMinutes) },
-                        onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes + 30, state.dayEndMinutes) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SettingsGoalStepperCard(
-                        label = "Gün Batımı",
-                        valueText = formatMinutesAsClock(state.dayEndMinutes),
-                        onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes - 30) },
-                        onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes + 30) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceSoft)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Bugün'de Finans Özeti", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
-                        Text("Aylık gelir/gider kartını ana ekranda göster", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
-                    }
-                    Switch(
-                        checked = state.showFinanceCardOnToday,
-                        onCheckedChange = { viewModel.toggleFinanceCardOnToday() },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.cardSolid,
-                            checkedTrackColor = colors.accentFinance
-                        )
-                    )
-                }
-            }
-        }
-
-        // 4. Reminders & Notifications Card
-        item(key = "settings_reminders") {
-            ZenCard(accentGlow = colors.accentFitness) {
-                SectionHeaderRow(
-                    title = "Hatırlatıcılar & Bildirimler",
-                    badgeText = if (state.remindersEnabled) "Açık" else "Kapalı",
-                    accent = colors.accentFitness,
-                    softAccent = colors.pastelAmber
-                )
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceSoft)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Yerel Hatırlatıcılar", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
-                        Text(
-                            text = "Görev: ${state.dailyTaskReminderTime} • Alışkanlık: ${state.dailyHabitReminderTime}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkMuted
-                        )
-                    }
-                    Switch(
-                        checked = state.remindersEnabled,
-                        onCheckedChange = { viewModel.toggleRemindersEnabled() },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.cardSolid,
-                            checkedTrackColor = colors.accentFitness
-                        )
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = onOpenReminders,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .testTag("settings_open_reminders_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.border)
-                ) {
-                    Icon(Icons.Outlined.NotificationsActive, null, tint = colors.accentFitness, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Saatleri ve Alarm Takibini Yönet", color = colors.inkPrimary)
-                }
-            }
-        }
-
-        // 4.5 Home Screen Quick-Entry Widget Card
-        item(key = "settings_home_widget") {
-            val todayIso = uiState.todayIso
-            val todayLog = state.dayLogs[todayIso] ?: com.example.model.DayLog()
-            val todayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
-            val doneTasksCount = todayTasks.count { it.done }
-
-            ZenCard(accentGlow = colors.accentWater) {
-                SectionHeaderRow(
-                    title = "Ana Ekran Widget'ı",
-                    badgeText = "4×2 Cam",
-                    accent = colors.accentWater,
-                    softAccent = colors.pastelSky
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Duvar kağıdınıza uyum sağlayan yarı şeffaf kart ile günlük özeti görün, tek dokunuşta Su +1 ekleyin veya hızlı kayıt açın.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted
-                )
-                Spacer(Modifier.height(12.dp))
-
-                // Mini semi-transparent glass widget live preview
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.surfaceSoft.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, colors.border.copy(alpha = 0.85f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = DateUtils.formatTurkishLongDate(todayIso),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (todayTasks.isNotEmpty()) {
-                                        "$doneTasksCount/${todayTasks.size} görev • %${uiState.metrics.dailyPct} denge"
-                                    } else {
-                                        "Güne başlamak için hızlı ekle"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = colors.pastelSky.copy(alpha = 0.75f),
-                                border = BorderStroke(1.dp, colors.accentWater.copy(alpha = 0.25f))
+                    // 1. Hero Summary Card
+                    item(key = "settings_hero") {
+                        ZenCard(accentGlow = colors.accentWork, showDotGrid = true) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.WaterDrop,
-                                        contentDescription = null,
-                                        tint = colors.accentWater,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(colors.pastelSage),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Settings,
+                                            contentDescription = stringResource(R.string.nav_settings),
+                                            tint = colors.accentWork,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = stringResource(R.string.settings_hero_eyebrow),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.inkMuted
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_hero_active_modules,
+                                                enabledCount,
+                                                modules.size
+                                            ),
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.inkPrimary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_hero_local_records, totalRecords),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkMuted
+                                        )
+                                    }
+                                }
+
+                                Surface(shape = CircleShape, color = colors.pastelSage) {
                                     Text(
-                                        text = "${todayLog.waterGlasses}/${state.waterGoal}",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.inkPrimary
-                                    )
-                                    Text(
-                                        text = "+1",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = colors.accentWater
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.accentWork,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             }
                         }
+                    }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Triple("Görev", Icons.Outlined.CheckCircle, colors.accentWork to colors.pastelSage),
-                                Triple("Harcama", Icons.Outlined.Payments, colors.accentPrivate to colors.pastelPeach),
-                                Triple("Not", Icons.Outlined.EditNote, colors.accentSelfCare to colors.pastelLavender),
-                                Triple("Alışkanlık", Icons.Outlined.LocalFireDepartment, colors.accentFitness to colors.pastelAmber)
-                            ).forEach { (label, icon, palette) ->
-                                Surface(
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = colors.cardSolid.copy(alpha = 0.7f),
-                                    border = BorderStroke(1.dp, colors.border.copy(alpha = 0.65f))
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    // 2. Modules On/Off Card
+                    item(key = "settings_modules") {
+                        ZenCard(accentGlow = colors.accentSelfCare) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_modules_title),
+                                badgeText = "$enabledCount/${modules.size}",
+                                accent = colors.accentSelfCare,
+                                softAccent = colors.pastelLavender
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.settings_modules_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                modules.forEach { mod ->
+                                    val isAlwaysActive = mod.id == TabId.TODAY || (mod.enabled && enabledCount <= 1)
+                                    val hub = NavHub.forTab(mod.id)
+                                    val accent = tabAccent(mod.id, colors)
+                                    val softTint = tabPastelTint(mod.id, colors)
+                                    val placementLabel = if (!mod.enabled) {
+                                        stringResource(R.string.settings_module_off)
+                                    } else {
+                                        stringResource(
+                                            R.string.settings_module_in_hub,
+                                            stringResource(hub.labelRes)
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(colors.surfaceSoft)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                                            .testTag("module_setting_${mod.id.name.lowercase()}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.second),
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (mod.enabled) softTint else colors.subtle),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = icon,
+                                                imageVector = tabIcon(mod.id),
                                                 contentDescription = null,
-                                                tint = palette.first,
-                                                modifier = Modifier.size(16.dp)
+                                                tint = if (mod.enabled) accent else colors.inkMuted,
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                                            color = colors.inkPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(mod.id.labelRes),
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = if (mod.enabled) colors.inkPrimary else colors.inkMuted,
+                                                textDecoration = if (mod.enabled) TextDecoration.None else TextDecoration.LineThrough,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = placementLabel,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                                color = if (mod.enabled) accent else colors.inkMuted
+                                            )
+                                        }
+
+                                        Switch(
+                                            checked = mod.enabled,
+                                            onCheckedChange = {
+                                                if (!isAlwaysActive) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    viewModel.toggleModuleEnabled(mod.id)
+                                                }
+                                            },
+                                            enabled = !isAlwaysActive,
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = colors.cardSolid,
+                                                checkedTrackColor = accent
+                                            ),
+                                            modifier = Modifier.testTag("module_toggle_${mod.id.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Spacer(Modifier.height(12.dp))
+                    // 3. Appearance, Language, Currency & Goals Card
+                    item(key = "settings_appearance_goals") {
+                        ZenCard(accentGlow = colors.accentWater) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_appearance_title),
+                                badgeText = stringResource(state.themeMode.labelRes),
+                                accent = colors.accentWater,
+                                softAccent = colors.pastelSky
+                            )
+                            Spacer(Modifier.height(12.dp))
 
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val pinned = ZenQuickWidgetProvider.requestPinWidget(context)
-                        widgetPinFeedback = if (pinned) {
-                            "Ana ekrana ekleme penceresi açıldı." to true
-                        } else {
-                            "Başlatıcınız doğrudan eklemeyi desteklemiyor. Ana ekranda boş bir alana uzun basıp Widget'lar > ${context.getString(R.string.app_name)} yolunu izleyin." to false
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accentWater,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("pin_widget_button")
-                ) {
-                    Icon(Icons.Outlined.Widgets, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Ana Ekrana Widget Ekle",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                widgetPinFeedback?.let { (msg, isOk) ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isOk) colors.accentWork else colors.inkMuted
-                    )
-                }
-            }
-        }
-
-        // 5. Backup & Data Control Card (NO demo reset/load!)
-        item(key = "settings_backup") {
-            ZenCard(accentGlow = colors.accentWork) {
-                SectionHeaderRow(
-                    title = "Yedekleme & Veri Kontrolü",
-                    badgeText = "$totalRecords kayıt",
-                    accent = colors.accentWork,
-                    softAccent = colors.pastelSage
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "${state.tasks.size} görev • ${state.habits.size} alışkanlık • ${state.notes.size} not • ${state.expenses.size + state.incomes.size} finans hareketi",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted
-                )
-                Spacer(Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            saveBackupLauncher.launch("gun-akisi-yedek-${DateUtils.getTodayIso()}.json")
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accentWork,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("backup_save_file_btn")
-                    ) {
-                        Icon(Icons.Outlined.SaveAlt, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Dosyaya Kaydet", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onExportJson()
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.border),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("backup_export_btn")
-                    ) {
-                        Icon(Icons.Outlined.FileUpload, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Paylaş", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            backupFeedback = null
-                            openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.border),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("backup_open_file_btn")
-                    ) {
-                        Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Dosyadan Yükle", style = MaterialTheme.typography.labelMedium)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            clipboard.setText(AnnotatedString(viewModel.exportJsonString()))
-                            backupFeedback = "JSON yedeği panoya kopyalandı." to true
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.border),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("backup_copy_btn")
-                    ) {
-                        Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Kopyala", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        importExpanded = !importExpanded
-                        backupFeedback = null
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .testTag("backup_import_toggle_btn")
-                ) {
-                    Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (importExpanded) "Metin Alanını Gizle" else "JSON Metni Yapıştırarak Yükle",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-
-                AnimatedVisibility(visible = importExpanded) {
-                    Column(
-                        modifier = Modifier.padding(top = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ZenTextInput(
-                            value = importText,
-                            onValueChange = { importText = it },
-                            placeholder = "JSON yedeğini buraya yapıştırın...",
-                            singleLine = false,
-                            modifier = Modifier.testTag("backup_import_input")
-                        )
-                        Button(
-                            onClick = {
-                                val ok = viewModel.importJsonString(importText)
-                                backupFeedback = if (ok) {
-                                    importText = ""
-                                    importExpanded = false
-                                    "Yedek başarıyla geri yüklendi." to true
-                                } else {
-                                    "Geçersiz JSON verisi. Lütfen tam yedek metnini yapıştırın." to false
-                                }
-                            },
-                            enabled = importText.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accentWork,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .testTag("backup_apply_btn")
-                        ) {
-                            Text("Yedeği Geri Yükle", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                backupFeedback?.let { (msg, isOk) ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isOk) colors.accentWork else colors.accentPrivate
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = colors.border)
-                Spacer(Modifier.height(12.dp))
-
-                Button(
-                    onClick = { confirmClear = !confirmClear },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.dangerSoft,
-                        contentColor = colors.accentPrivate
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("clear_all_data_btn")
-                ) {
-                    Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Tüm Verileri Temizle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                }
-
-                AnimatedVisibility(visible = confirmClear) {
-                    Surface(
-                        modifier = Modifier.padding(top = 10.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = colors.dangerSoft,
-                        border = BorderStroke(1.dp, colors.accentPrivate.copy(alpha = 0.35f))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                            // Language Selector
                             Text(
-                                "Tüm görev, alışkanlık, not, takvim ve finans kayıtları kalıcı olarak silinsin mi? Önce yedek almanız önerilir.",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = stringResource(R.string.settings_language_label),
+                                style = MaterialTheme.typography.labelLarge,
                                 color = colors.inkPrimary
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ZenPillButton("Vazgeç", false, { confirmClear = false })
-                                ZenPillButton(
-                                    label = "Evet, Temizle",
-                                    selected = true,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        viewModel.clearAllData()
-                                        confirmClear = false
-                                        backupFeedback = "Tüm kayıtlar temizlendi." to true
-                                    },
-                                    activeColor = colors.accentPrivate
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppLanguage.entries.forEach { lang ->
+                                    ZenPillButton(
+                                        label = stringResource(lang.labelRes),
+                                        selected = state.appLanguage == lang,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.setAppLanguage(lang)
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("lang_option_${lang.name.lowercase()}")
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Currency Selector
+                            Text(
+                                text = stringResource(R.string.settings_currency_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.inkPrimary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppCurrency.entries.forEach { curr ->
+                                    ZenPillButton(
+                                        label = stringResource(curr.labelRes),
+                                        selected = effectiveCurrency == curr,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.setCurrencyCode(curr.code)
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("currency_option_${curr.code.lowercase()}")
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Theme Selector
+                            Text(
+                                text = stringResource(R.string.settings_theme_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.inkPrimary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                ThemeMode.entries.forEach { mode ->
+                                    ZenPillButton(
+                                        label = stringResource(mode.labelRes),
+                                        selected = state.themeMode == mode,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.setThemeMode(mode)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SettingsGoalStepperCard(
+                                    label = stringResource(R.string.settings_goal_water),
+                                    valueText = stringResource(R.string.settings_goal_water_val, state.waterGoal),
+                                    onMinus = { viewModel.setGoals(state.waterGoal - 1, state.weeklyWorkoutGoal) },
+                                    onPlus = { viewModel.setGoals(state.waterGoal + 1, state.weeklyWorkoutGoal) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SettingsGoalStepperCard(
+                                    label = stringResource(R.string.settings_goal_fitness),
+                                    valueText = stringResource(R.string.settings_goal_fitness_val, state.weeklyWorkoutGoal),
+                                    onMinus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal - 1) },
+                                    onPlus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal + 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SettingsGoalStepperCard(
+                                    label = stringResource(R.string.settings_goal_sunrise),
+                                    valueText = formatMinutesAsClock(state.dayStartMinutes),
+                                    onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes - 30, state.dayEndMinutes) },
+                                    onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes + 30, state.dayEndMinutes) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SettingsGoalStepperCard(
+                                    label = stringResource(R.string.settings_goal_sunset),
+                                    valueText = formatMinutesAsClock(state.dayEndMinutes),
+                                    onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes - 30) },
+                                    onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes + 30) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_finance_today_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_finance_today_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkMuted
+                                    )
+                                }
+                                Switch(
+                                    checked = state.showFinanceCardOnToday,
+                                    onCheckedChange = { viewModel.toggleFinanceCardOnToday() },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.cardSolid,
+                                        checkedTrackColor = colors.accentFinance
+                                    )
                                 )
                             }
                         }
                     }
-                }
-            }
-        }
 
-        // 6. GitHub Release Auto-Update Card
-        item(key = "settings_updates") {
-            ZenCard(accentGlow = colors.accentFinance) {
-                SectionHeaderRow(
-                    title = "Otomatik Güncelleme (GitHub)",
-                    badgeText = "v${BuildConfig.VERSION_NAME}",
-                    accent = colors.accentWork,
-                    softAccent = colors.pastelSage
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = buildString {
-                        append("GitHub deponuzu (kullanici/repo) girin. Yeni Release yayınlandığında APK doğrudan uygulama içinden indirilebilir.")
-                        if (signingShort != null) {
-                            append(" (İmza: $signingShort)")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted
-                )
-                Spacer(Modifier.height(10.dp))
+                    // 4. Reminders & Notifications Card
+                    item(key = "settings_reminders") {
+                        ZenCard(accentGlow = colors.accentFitness) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_reminders_title),
+                                badgeText = stringResource(
+                                    if (state.remindersEnabled) R.string.settings_status_on else R.string.settings_status_off
+                                ),
+                                accent = colors.accentFitness,
+                                softAccent = colors.pastelAmber
+                            )
+                            Spacer(Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ZenTextInput(
-                        value = repoInput,
-                        onValueChange = {
-                            repoInput = it
-                            repoFeedback = null
-                        },
-                        placeholder = "kullanici/repo veya GitHub URL",
-                        modifier = Modifier.weight(1f).testTag("github_repo_input")
-                    )
-                    Button(
-                        onClick = {
-                            val ok = viewModel.setGithubRepo(repoInput)
-                            repoFeedback = if (ok) {
-                                if (repoInput.isBlank()) "Depo adresi temizlendi." else "Kaydedildi."
-                            } else {
-                                "Geçersiz format (kullanici/repo olmalı)."
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_reminders_local_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_reminders_local_sub,
+                                            state.dailyTaskReminderTime,
+                                            state.dailyHabitReminderTime
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkMuted
+                                    )
+                                }
+                                Switch(
+                                    checked = state.remindersEnabled,
+                                    onCheckedChange = { viewModel.toggleRemindersEnabled() },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.cardSolid,
+                                        checkedTrackColor = colors.accentFitness
+                                    )
+                                )
                             }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accentWork,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.height(48.dp).testTag("save_github_repo_btn")
-                    ) {
-                        Text("Kaydet", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
 
-                if (repoFeedback != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = repoFeedback!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (repoFeedback!!.startsWith("Geçersiz")) colors.accentPrivate else colors.accentWork
-                    )
-                }
+                            Spacer(Modifier.height(10.dp))
 
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceSoft)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Açılışta otomatik kontrol et", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
-                        Text("Yeni GitHub Release varsa üstte bildir", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
-                    }
-                    Switch(
-                        checked = state.autoCheckUpdates,
-                        onCheckedChange = { viewModel.toggleAutoCheckUpdates() },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.cardSolid,
-                            checkedTrackColor = colors.accentWork
-                        )
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = { viewModel.checkForUpdates(silent = false) },
-                    enabled = updateState !is UpdateState.Checking && updateState !is UpdateState.Downloading,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("check_updates_btn")
-                ) {
-                    if (updateState is UpdateState.Checking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.accentWork
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Kontrol ediliyor...", style = MaterialTheme.typography.labelMedium)
-                    } else {
-                        Icon(Icons.Outlined.SystemUpdateAlt, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Güncellemeleri Kontrol Et", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                when (updateState) {
-                    is UpdateState.NotConfigured -> {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Önce yukarıdan GitHub depo adresinizi (kullanici/repo) kaydedin.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.accentFitness
-                        )
-                    }
-                    is UpdateState.UpToDate -> {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Uygulama güncel (v${updateState.currentVersion}).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.accentWork
-                        )
-                    }
-                    is UpdateState.Available,
-                    is UpdateState.Downloading,
-                    is UpdateState.ReadyToInstall,
-                    is UpdateState.NeedsInstallPermission -> {
-                        val tag = when (updateState) {
-                            is UpdateState.Available -> updateState.release.tagName
-                            is UpdateState.Downloading -> updateState.release.tagName
-                            is UpdateState.ReadyToInstall -> updateState.release.tagName
-                            is UpdateState.NeedsInstallPermission -> updateState.release.tagName
-                            else -> ""
+                            OutlinedButton(
+                                onClick = onOpenReminders,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .testTag("settings_open_reminders_btn"),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, colors.border)
+                            ) {
+                                Icon(Icons.Outlined.NotificationsActive, null, tint = colors.accentFitness, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_reminders_manage_btn),
+                                    color = colors.inkPrimary
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = onOpenUpdateSheet,
+                    }
+
+                    // 4.5 Home Screen Quick-Entry Widget Card
+                    item(key = "settings_home_widget") {
+                        val todayIso = uiState.todayIso
+                        val todayLog = state.dayLogs[todayIso] ?: com.example.model.DayLog()
+                        val todayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
+                        val doneTasksCount = todayTasks.count { it.done }
+
+                        ZenCard(accentGlow = colors.accentWater) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_widget_title),
+                                badgeText = stringResource(R.string.settings_widget_badge),
+                                accent = colors.accentWater,
+                                softAccent = colors.pastelSky
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.settings_widget_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            // Mini semi-transparent glass widget live preview
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                color = colors.surfaceSoft.copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, colors.border.copy(alpha = 0.85f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = DateUtils.formatLongDate(todayIso, appLocale),
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = colors.inkPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = if (todayTasks.isNotEmpty()) {
+                                                    stringResource(
+                                                        R.string.widget_summary_with_tasks,
+                                                        doneTasksCount,
+                                                        todayTasks.size,
+                                                        uiState.metrics.dailyPct
+                                                    )
+                                                } else {
+                                                    stringResource(R.string.widget_default_summary)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.inkMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = colors.pastelSky.copy(alpha = 0.75f),
+                                            border = BorderStroke(1.dp, colors.accentWater.copy(alpha = 0.25f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.WaterDrop,
+                                                    contentDescription = null,
+                                                    tint = colors.accentWater,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "${todayLog.waterGlasses}/${state.waterGoal}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = colors.inkPrimary
+                                                )
+                                                Text(
+                                                    text = "+1",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = colors.accentWater
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(
+                                            Triple(
+                                                stringResource(R.string.widget_tile_task),
+                                                Icons.Outlined.CheckCircle,
+                                                colors.accentWork to colors.pastelSage
+                                            ),
+                                            Triple(
+                                                stringResource(R.string.widget_tile_expense),
+                                                Icons.Outlined.Payments,
+                                                colors.accentPrivate to colors.pastelPeach
+                                            ),
+                                            Triple(
+                                                stringResource(R.string.widget_tile_note),
+                                                Icons.Outlined.EditNote,
+                                                colors.accentSelfCare to colors.pastelLavender
+                                            ),
+                                            Triple(
+                                                stringResource(R.string.widget_tile_habit),
+                                                Icons.Outlined.LocalFireDepartment,
+                                                colors.accentFitness to colors.pastelAmber
+                                            )
+                                        ).forEach { (label, icon, palette) ->
+                                            Surface(
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = colors.cardSolid.copy(alpha = 0.7f),
+                                                border = BorderStroke(1.dp, colors.border.copy(alpha = 0.65f))
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(28.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.second),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = icon,
+                                                            contentDescription = null,
+                                                            tint = palette.first,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                                        color = colors.inkPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val pinned = ZenQuickWidgetProvider.requestPinWidget(context)
+                                    widgetPinFeedback = if (pinned) {
+                                        context.getString(R.string.settings_widget_pin_ok) to true
+                                    } else {
+                                        context.getString(
+                                            R.string.settings_widget_pin_unsupported,
+                                            context.getString(R.string.app_name)
+                                        ) to false
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.accentWater,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("pin_widget_button")
+                            ) {
+                                Icon(Icons.Outlined.Widgets, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_widget_add_btn),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            widgetPinFeedback?.let { (msg, isOk) ->
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isOk) colors.accentWork else colors.inkMuted
+                                )
+                            }
+                        }
+                    }
+
+                    // 5. Backup & Data Control Card
+                    item(key = "settings_backup") {
+                        ZenCard(accentGlow = colors.accentWork) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_backup_title),
+                                badgeText = stringResource(R.string.settings_backup_count_badge, totalRecords),
+                                accent = colors.accentWork,
+                                softAccent = colors.pastelSage
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_backup_summary,
+                                    state.tasks.size,
+                                    state.habits.size,
+                                    state.notes.size,
+                                    state.expenses.size + state.incomes.size
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        saveBackupLauncher.launch("day-flow-backup-${DateUtils.getTodayIso()}.json")
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accentWork,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("backup_save_file_btn")
+                                ) {
+                                    Icon(Icons.Outlined.SaveAlt, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_backup_save_btn),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onExportJson()
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, colors.border),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("backup_export_btn")
+                                ) {
+                                    Icon(Icons.Outlined.FileUpload, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.action_share), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        backupFeedback = null
+                                        openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, colors.border),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("backup_open_file_btn")
+                                ) {
+                                    Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_backup_load_btn),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        clipboard.setText(AnnotatedString(viewModel.exportJsonString()))
+                                        backupFeedback = context.getString(R.string.settings_backup_copied) to true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, colors.border),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("backup_copy_btn")
+                                ) {
+                                    Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.action_copy), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    importExpanded = !importExpanded
+                                    backupFeedback = null
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, colors.border),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("backup_import_toggle_btn")
+                            ) {
+                                Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (importExpanded) R.string.settings_backup_paste_hide else R.string.settings_backup_paste_show
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+
+                            AnimatedVisibility(visible = importExpanded) {
+                                Column(
+                                    modifier = Modifier.padding(top = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ZenTextInput(
+                                        value = importText,
+                                        onValueChange = { importText = it },
+                                        placeholder = stringResource(R.string.settings_backup_paste_hint),
+                                        singleLine = false,
+                                        modifier = Modifier.testTag("backup_import_input")
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val ok = viewModel.importJsonString(importText)
+                                            backupFeedback = if (ok) {
+                                                importText = ""
+                                                importExpanded = false
+                                                context.getString(R.string.settings_backup_restore_ok) to true
+                                            } else {
+                                                context.getString(R.string.settings_backup_restore_err) to false
+                                            }
+                                        },
+                                        enabled = importText.isNotBlank(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accentWork,
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(46.dp)
+                                            .testTag("backup_apply_btn")
+                                    ) {
+                                        Text(stringResource(R.string.settings_backup_restore_btn), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            backupFeedback?.let { (msg, isOk) ->
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isOk) colors.accentWork else colors.accentPrivate
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+                            HorizontalDivider(color = colors.border)
+                            Spacer(Modifier.height(12.dp))
+
+                            Button(
+                                onClick = { confirmClear = !confirmClear },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.dangerSoft,
+                                    contentColor = colors.accentPrivate
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("clear_all_data_btn")
+                            ) {
+                                Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_backup_clear_btn),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            AnimatedVisibility(visible = confirmClear) {
+                                Surface(
+                                    modifier = Modifier.padding(top = 10.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.dangerSoft,
+                                    border = BorderStroke(1.dp, colors.accentPrivate.copy(alpha = 0.35f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_backup_clear_confirm),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkPrimary
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            ZenPillButton(
+                                                label = stringResource(R.string.action_give_up),
+                                                selected = false,
+                                                onClick = { confirmClear = false }
+                                            )
+                                            ZenPillButton(
+                                                label = stringResource(R.string.settings_backup_clear_yes),
+                                                selected = true,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    viewModel.clearAllData()
+                                                    confirmClear = false
+                                                    backupFeedback = context.getString(R.string.settings_backup_clear_done) to true
+                                                },
+                                                activeColor = colors.accentPrivate
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 6. GitHub Release Auto-Update Card
+                    item(key = "settings_updates") {
+                        ZenCard(accentGlow = colors.accentFinance) {
+                            SectionHeaderRow(
+                                title = stringResource(R.string.settings_updates_title),
+                                badgeText = "v${BuildConfig.VERSION_NAME}",
+                                accent = colors.accentWork,
+                                softAccent = colors.pastelSage
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = buildString {
+                                    append(stringResource(R.string.settings_updates_desc))
+                                    if (signingShort != null) {
+                                        append(stringResource(R.string.settings_updates_sign_suffix, signingShort))
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ZenTextInput(
+                                    value = repoInput,
+                                    onValueChange = {
+                                        repoInput = it
+                                        repoFeedback = null
+                                    },
+                                    placeholder = stringResource(R.string.settings_updates_repo_hint),
+                                    modifier = Modifier.weight(1f).testTag("github_repo_input")
+                                )
+                                Button(
+                                    onClick = {
+                                        val ok = viewModel.setGithubRepo(repoInput)
+                                        repoFeedback = if (ok) {
+                                            if (repoInput.isBlank()) {
+                                                context.getString(R.string.settings_updates_repo_cleared) to true
+                                            } else {
+                                                context.getString(R.string.settings_updates_repo_saved) to true
+                                            }
+                                        } else {
+                                            context.getString(R.string.settings_updates_repo_invalid) to false
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accentWork,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier.height(48.dp).testTag("save_github_repo_btn")
+                                ) {
+                                    Text(stringResource(R.string.action_save), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+
+                            repoFeedback?.let { (msg, isOk) ->
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isOk) colors.accentWork else colors.accentPrivate
+                                )
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_updates_auto_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_updates_auto_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkMuted
+                                    )
+                                }
+                                Switch(
+                                    checked = state.autoCheckUpdates,
+                                    onCheckedChange = { viewModel.toggleAutoCheckUpdates() },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.cardSolid,
+                                        checkedTrackColor = colors.accentWork
+                                    )
+                                )
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            OutlinedButton(
+                                onClick = { viewModel.checkForUpdates(silent = false) },
+                                enabled = updateState !is UpdateState.Checking && updateState !is UpdateState.Downloading,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, colors.border),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("check_updates_btn")
+                            ) {
+                                if (updateState is UpdateState.Checking) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colors.accentWork
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.settings_updates_checking), style = MaterialTheme.typography.labelMedium)
+                                } else {
+                                    Icon(Icons.Outlined.SystemUpdateAlt, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.settings_updates_check_btn), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+
+                            when (updateState) {
+                                is UpdateState.NotConfigured -> {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_updates_not_configured),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.accentFitness
+                                    )
+                                }
+                                is UpdateState.UpToDate -> {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_updates_up_to_date, updateState.currentVersion),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.accentWork
+                                    )
+                                }
+                                is UpdateState.Available,
+                                is UpdateState.Downloading,
+                                is UpdateState.ReadyToInstall,
+                                is UpdateState.NeedsInstallPermission -> {
+                                    val tag = when (updateState) {
+                                        is UpdateState.Available -> updateState.release.tagName
+                                        is UpdateState.Downloading -> updateState.release.tagName
+                                        is UpdateState.ReadyToInstall -> updateState.release.tagName
+                                        is UpdateState.NeedsInstallPermission -> updateState.release.tagName
+                                        else -> ""
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(
+                                        onClick = onOpenUpdateSheet,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("open_update_sheet_btn"),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_updates_ready_btn, tag),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                is UpdateState.Error -> {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = updateState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.accentPrivate
+                                    )
+                                }
+                                else -> {}
+                            }
+                        }
+                    }
+
+                    // Bottom Back Convenience Button
+                    item(key = "settings_back_footer") {
+                        TextButton(
+                            onClick = onBack,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .navigationBarsPadding()
                                 .height(48.dp)
-                                .testTag("open_update_sheet_btn"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accentWork, contentColor = Color.White)
                         ) {
-                            Text("Yeni Sürüm Hazır ($tag) — İndir ve Kur", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_back_to_planner), color = colors.inkMuted)
                         }
                     }
-                    is UpdateState.Error -> {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = updateState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.accentPrivate
-                        )
-                    }
-                    else -> {}
-                }
-            }
-        }
-
-        // Bottom Back Convenience Button
-        item(key = "settings_back_footer") {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(48.dp)
-            ) {
-                Text("Planlayıcıya Dön", color = colors.inkMuted)
-            }
-        }
                 }
             }
         }
@@ -1110,7 +1280,12 @@ private fun SettingsGoalStepperCard(
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Remove, "Azalt", tint = colors.inkPrimary, modifier = Modifier.size(17.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Remove,
+                        contentDescription = stringResource(R.string.cd_decrease),
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(17.dp)
+                    )
                 }
             }
             Surface(
@@ -1123,7 +1298,12 @@ private fun SettingsGoalStepperCard(
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Add, "Artır", tint = colors.pillActiveText, modifier = Modifier.size(17.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.cd_increase),
+                        tint = colors.pillActiveText,
+                        modifier = Modifier.size(17.dp)
+                    )
                 }
             }
         }

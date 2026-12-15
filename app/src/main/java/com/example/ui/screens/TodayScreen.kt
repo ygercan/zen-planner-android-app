@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,23 +23,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.*
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.util.LocalAppCurrency
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 
-private enum class TodayTaskFilter(val label: String) {
-    ALL("Tümü"),
-    WORK("İş"),
-    PRIVATE("Özel")
+private enum class TodayTaskFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.task_cat_all),
+    WORK(R.string.task_cat_work),
+    PRIVATE(R.string.task_cat_private)
 }
 
 private fun parseScheduleMinutes(raw: String): Int? {
@@ -60,11 +65,17 @@ fun TodayScreen(
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val appLocale = LocalAppLocale.current
+    val appCurrency = LocalAppCurrency.current
     val haptic = LocalHapticFeedback.current
     val planner = uiState.planner
     val log = uiState.currentDayLog
     val todayIso = uiState.todayIso
     val selectedIso = uiState.selectedDateIso
+
+    val deletedTaskMsg = stringResource(R.string.today_undo_task)
+    val deletedScheduleMsg = stringResource(R.string.today_undo_schedule)
+    val deletedTrackerMsg = stringResource(R.string.today_undo_tracker)
 
     var taskFilter by remember { mutableStateOf(TodayTaskFilter.ALL) }
 
@@ -134,16 +145,40 @@ fun TodayScreen(
                         .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MiniStatChip("İş", uiState.metrics.workPct, colors.accentWork, colors.pastelSage, Modifier.weight(1f)) {
+                    MiniStatChip(
+                        stringResource(R.string.today_chip_work),
+                        uiState.metrics.workPct,
+                        colors.accentWork,
+                        colors.pastelSage,
+                        Modifier.weight(1f)
+                    ) {
                         onNavigate(TabId.WORK)
                     }
-                    MiniStatChip("Özel", uiState.metrics.privatePct, colors.accentPrivate, colors.pastelPeach, Modifier.weight(1f)) {
+                    MiniStatChip(
+                        stringResource(R.string.today_chip_private),
+                        uiState.metrics.privatePct,
+                        colors.accentPrivate,
+                        colors.pastelPeach,
+                        Modifier.weight(1f)
+                    ) {
                         taskFilter = TodayTaskFilter.PRIVATE
                     }
-                    MiniStatChip("Bakım", uiState.metrics.selfCarePct, colors.accentSelfCare, colors.pastelLavender, Modifier.weight(1f)) {
+                    MiniStatChip(
+                        stringResource(R.string.today_chip_selfcare),
+                        uiState.metrics.selfCarePct,
+                        colors.accentSelfCare,
+                        colors.pastelLavender,
+                        Modifier.weight(1f)
+                    ) {
                         onNavigate(TabId.SELFCARE)
                     }
-                    MiniStatChip("Spor", uiState.metrics.fitnessPct, colors.accentFitness, colors.pastelAmber, Modifier.weight(1f)) {
+                    MiniStatChip(
+                        stringResource(R.string.today_chip_fitness),
+                        uiState.metrics.fitnessPct,
+                        colors.accentFitness,
+                        colors.pastelAmber,
+                        Modifier.weight(1f)
+                    ) {
                         onNavigate(TabId.FITNESS)
                     }
                 }
@@ -171,14 +206,18 @@ fun TodayScreen(
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Filled.ChevronLeft, "Önceki hafta", tint = colors.inkMuted)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronLeft,
+                                contentDescription = stringResource(R.string.today_prev_week),
+                                tint = colors.inkMuted
+                            )
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = DateUtils.formatTurkishLongDate(currentIso),
+                                text = DateUtils.formatLongDate(currentIso, appLocale),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.inkPrimary
                             )
@@ -188,7 +227,7 @@ fun TodayScreen(
                                     color = colors.pastelSage
                                 ) {
                                     Text(
-                                        text = "Bugün",
+                                        text = stringResource(R.string.today_badge),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.accentWork,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -204,7 +243,7 @@ fun TodayScreen(
                                     color = colors.pastelAmber
                                 ) {
                                     Text(
-                                        text = "Bugüne Dön ↺",
+                                        text = stringResource(R.string.today_back_to_today),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.solarAmber,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -219,7 +258,11 @@ fun TodayScreen(
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Filled.ChevronRight, "Sonraki hafta", tint = colors.inkMuted)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = stringResource(R.string.today_next_week),
+                                tint = colors.inkMuted
+                            )
                         }
                     }
 
@@ -299,9 +342,9 @@ fun TodayScreen(
         item(key = "now_next_focus_card") {
             val focusCount = (if (nextSchedule != null) 1 else 0) + topPriorityTasks.size
             val badgeText = when {
-                focusCount > 0 -> "$focusCount odak"
-                dayTasks.isNotEmpty() || planner.schedule.isNotEmpty() -> "Tamamlandı"
-                else -> "Ferah"
+                focusCount > 0 -> stringResource(R.string.today_focus_count_badge, focusCount)
+                dayTasks.isNotEmpty() || planner.schedule.isNotEmpty() -> stringResource(R.string.today_focus_done_badge)
+                else -> stringResource(R.string.today_focus_calm_badge)
             }
             ZenCard(
                 modifier = Modifier
@@ -310,7 +353,7 @@ fun TodayScreen(
                 accentGlow = colors.solarAmber
             ) {
                 SectionHeaderRow(
-                    title = "Şimdi / Sıradaki",
+                    title = stringResource(R.string.today_focus_title),
                     badgeText = badgeText,
                     accent = colors.solarAmber,
                     softAccent = colors.pastelAmber
@@ -321,7 +364,7 @@ fun TodayScreen(
                     if (dayTasks.isEmpty() && planner.schedule.isEmpty()) {
                         CompactEmptyHintRow(
                             icon = Icons.Outlined.WbTwilight,
-                            text = "Günün sakin. İlk odak adımını ekle",
+                            text = stringResource(R.string.today_focus_empty_hint),
                             accent = colors.solarAmber,
                             onAction = onQuickAdd
                         )
@@ -337,7 +380,7 @@ fun TodayScreen(
                         ) {
                             Icon(Icons.Outlined.TaskAlt, null, tint = colors.accentWork, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Bugünkü odak adımlarının tamamı bitti",
+                                text = stringResource(R.string.today_focus_all_done),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = colors.inkPrimary
                             )
@@ -380,7 +423,7 @@ fun TodayScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${nextSchedule.duration} • Sıradaki blok",
+                                        text = stringResource(R.string.today_next_block_sub, nextSchedule.duration),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.inkMuted
                                     )
@@ -438,7 +481,9 @@ fun TodayScreen(
                                     ) {
                                         Surface(shape = CircleShape, color = categorySoft) {
                                             Text(
-                                                text = if (isWork) "İş" else "Özel",
+                                                text = stringResource(
+                                                    if (isWork) R.string.task_cat_work else R.string.task_cat_private
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                                                 color = taskAccent,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -469,7 +514,7 @@ fun TodayScreen(
                                     color = prioColor.copy(alpha = 0.14f)
                                 ) {
                                     Text(
-                                        text = task.priority.label,
+                                        text = stringResource(task.priority.labelRes),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = prioColor,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -498,7 +543,7 @@ fun TodayScreen(
                 ) {
                     Icon(Icons.Outlined.WaterDrop, null, tint = colors.accentWater, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Su ${log.waterGlasses}/${planner.waterGoal}",
+                        text = stringResource(R.string.today_water_title, log.waterGlasses, planner.waterGoal),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.inkPrimary
                     )
@@ -518,7 +563,12 @@ fun TodayScreen(
                         color = colors.surfaceSoft
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Remove, "Su azalt", tint = colors.inkPrimary, modifier = Modifier.size(16.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = stringResource(R.string.today_water_minus_desc),
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                     Surface(
@@ -531,7 +581,12 @@ fun TodayScreen(
                         color = colors.pastelSky
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Add, "Su ekle", tint = colors.accentWater, modifier = Modifier.size(16.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.today_water_plus_desc),
+                                tint = colors.accentWater,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
@@ -552,7 +607,7 @@ fun TodayScreen(
                     ) {
                         Icon(Icons.Outlined.Mood, null, tint = colors.accentSelfCare, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "Ruh Hali",
+                            text = stringResource(R.string.today_mood_title),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.inkPrimary
                         )
@@ -579,7 +634,7 @@ fun TodayScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = mood.label,
+                                        text = stringResource(mood.labelRes),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         ),
@@ -595,7 +650,7 @@ fun TodayScreen(
             }
         }
 
-        // 5. Unified Filtered Tasks Card (Tümü | İş | Özel)
+        // 5. Unified Filtered Tasks Card (All | Work | Personal)
         item(key = "unified_tasks_card") {
             val activeAccent = when (taskFilter) {
                 TodayTaskFilter.PRIVATE -> colors.accentPrivate
@@ -612,11 +667,11 @@ fun TodayScreen(
                 accentGlow = activeAccent
             ) {
                 SectionHeaderRow(
-                    title = "Günün Görevleri",
+                    title = stringResource(R.string.today_tasks_title),
                     badgeText = "${filteredTasks.count { it.done }}/${filteredTasks.size}",
                     accent = activeAccent,
                     softAccent = activeSoft,
-                    actionText = "Plan",
+                    actionText = stringResource(R.string.nav_hub_plan),
                     onAction = { onNavigate(TabId.WORK) }
                 )
                 Spacer(Modifier.height(10.dp))
@@ -656,7 +711,7 @@ fun TodayScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "${filter.label} ($filterCount)",
+                                    text = "${stringResource(filter.labelRes)} ($filterCount)",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     ),
@@ -674,11 +729,13 @@ fun TodayScreen(
                 if (filteredTasks.isEmpty()) {
                     CompactEmptyHintRow(
                         icon = if (taskFilter == TodayTaskFilter.PRIVATE) Icons.Outlined.FavoriteBorder else Icons.Outlined.TaskAlt,
-                        text = when (taskFilter) {
-                            TodayTaskFilter.ALL -> "Bugün için görev yok"
-                            TodayTaskFilter.WORK -> "Bugün için iş görevi yok"
-                            TodayTaskFilter.PRIVATE -> "Özel görev listesi ferah"
-                        },
+                        text = stringResource(
+                            when (taskFilter) {
+                                TodayTaskFilter.ALL -> R.string.today_tasks_empty_all
+                                TodayTaskFilter.WORK -> R.string.today_tasks_empty_work
+                                TodayTaskFilter.PRIVATE -> R.string.today_tasks_empty_private
+                            }
+                        ),
                         accent = activeAccent,
                         onAction = onQuickAdd
                     )
@@ -701,7 +758,7 @@ fun TodayScreen(
         item(key = "schedule_card") {
             ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentWater) {
                 SectionHeaderRow(
-                    title = "Günlük Program",
+                    title = stringResource(R.string.today_schedule_title),
                     badgeText = "${planner.schedule.count { log.doneScheduleIds.contains(it.id) }}/${planner.schedule.size}",
                     accent = colors.accentWater,
                     softAccent = colors.pastelSky
@@ -710,7 +767,7 @@ fun TodayScreen(
                 if (planner.schedule.isEmpty()) {
                     CompactEmptyHintRow(
                         icon = Icons.Outlined.Schedule,
-                        text = "Zaman bloğu eklenmedi",
+                        text = stringResource(R.string.today_schedule_empty),
                         accent = colors.accentWater,
                         onAction = onQuickAdd
                     )
@@ -725,7 +782,7 @@ fun TodayScreen(
                                 onSwipeComplete = { viewModel.toggleSchedule(block.id) },
                                 onSwipeDelete = {
                                     viewModel.deleteSchedule(block.id)
-                                    onDeletedWithUndo("Program bloğu silindi")
+                                    onDeletedWithUndo(deletedScheduleMsg)
                                 },
                                 onClick = { viewModel.toggleSchedule(block.id) },
                                 onLongClick = { onLongPress(LongPressItem.ScheduleItem(block)) }
@@ -783,7 +840,7 @@ fun TodayScreen(
         item(key = "trackers_card") {
             ZenCard(modifier = Modifier.padding(horizontal = 16.dp), accentGlow = colors.accentSelfCare) {
                 SectionHeaderRow(
-                    title = "Günlük Takipçiler",
+                    title = stringResource(R.string.today_trackers_title),
                     badgeText = "${planner.trackerChecks.count { log.doneTrackerIds.contains(it.id) }}/${planner.trackerChecks.size}",
                     accent = colors.accentSelfCare,
                     softAccent = colors.pastelLavender
@@ -792,7 +849,7 @@ fun TodayScreen(
                 if (planner.trackerChecks.isEmpty()) {
                     CompactEmptyHintRow(
                         icon = Icons.Outlined.CheckCircle,
-                        text = "Günlük takipçi eklenmedi",
+                        text = stringResource(R.string.today_trackers_empty),
                         accent = colors.accentSelfCare,
                         onAction = onQuickAdd
                     )
@@ -807,7 +864,7 @@ fun TodayScreen(
                                 onSwipeComplete = { viewModel.toggleTrackerCheck(tr.id) },
                                 onSwipeDelete = {
                                     viewModel.deleteTrackerCheck(tr.id)
-                                    onDeletedWithUndo("Takipçi silindi")
+                                    onDeletedWithUndo(deletedTrackerMsg)
                                 },
                                 onClick = { viewModel.toggleTrackerCheck(tr.id) },
                                 onLongClick = { onLongPress(LongPressItem.TrackerItem(tr)) }
@@ -855,8 +912,8 @@ fun TodayScreen(
                         .clickable { onNavigate(TabId.FINANCE) }
                 ) {
                     SectionHeaderRow(
-                        title = "Aylık Finans Özeti",
-                        badgeText = "Detay",
+                        title = stringResource(R.string.today_finance_title),
+                        badgeText = stringResource(R.string.today_finance_detail),
                         accent = colors.accentFinance,
                         softAccent = colors.pastelSage
                     )
@@ -866,17 +923,25 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Gelir", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
                             Text(
-                                CurrencyUtils.formatTRY(monthInc),
+                                text = stringResource(R.string.today_income_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Text(
+                                text = CurrencyUtils.format(monthInc, appCurrency, appLocale),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = colors.accentWork
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Gider", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
                             Text(
-                                CurrencyUtils.formatTRY(monthExp),
+                                text = stringResource(R.string.today_expense_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Text(
+                                text = CurrencyUtils.format(monthExp, appCurrency, appLocale),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = colors.accentPrivate
                             )
@@ -921,7 +986,7 @@ private fun CompactEmptyHintRow(
         if (onAction != null) {
             Icon(
                 imageVector = Icons.Filled.Add,
-                contentDescription = "Ekle",
+                contentDescription = stringResource(R.string.action_add),
                 tint = accent,
                 modifier = Modifier.size(16.dp)
             )
@@ -942,6 +1007,7 @@ private fun CollapsibleTaskList(
     val activeTasks = tasks.filter { !it.done }
     val doneTasks = tasks.filter { it.done }
     var showCompleted by remember { mutableStateOf(false) }
+    val deletedTaskMsg = stringResource(R.string.today_undo_task)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (activeTasks.isEmpty() && doneTasks.isNotEmpty()) {
@@ -956,7 +1022,7 @@ private fun CollapsibleTaskList(
             ) {
                 Icon(Icons.Outlined.TaskAlt, null, tint = summaryAccent, modifier = Modifier.size(16.dp))
                 Text(
-                    text = "Tüm görevler tamamlandı",
+                    text = stringResource(R.string.today_all_tasks_done),
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = colors.inkMuted
                 )
@@ -969,7 +1035,7 @@ private fun CollapsibleTaskList(
                     onToggle = { viewModel.toggleTask(task.id) },
                     onDelete = {
                         viewModel.deleteTask(task.id)
-                        onDeletedWithUndo("Görev silindi")
+                        onDeletedWithUndo(deletedTaskMsg)
                     },
                     onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
                 )
@@ -987,7 +1053,7 @@ private fun CollapsibleTaskList(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Tamamlananlar (${doneTasks.size})",
+                    text = stringResource(R.string.today_completed_count, doneTasks.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inkMuted
                 )
@@ -1007,7 +1073,7 @@ private fun CollapsibleTaskList(
                             onToggle = { viewModel.toggleTask(task.id) },
                             onDelete = {
                                 viewModel.deleteTask(task.id)
-                                onDeletedWithUndo("Görev silindi")
+                                onDeletedWithUndo(deletedTaskMsg)
                             },
                             onLongClick = { onLongPress(LongPressItem.TaskItem(task)) }
                         )
@@ -1040,7 +1106,7 @@ private fun MiniStatChip(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "%$pct",
+                text = stringResource(R.string.today_pct_badge, pct),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = accent
             )
@@ -1163,7 +1229,7 @@ fun SwipeableTaskRow(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Alarm,
-                            contentDescription = "Hatırlatıcı saati",
+                            contentDescription = stringResource(R.string.cd_reminder_time),
                             tint = if (task.done) colors.inkMuted else accent,
                             modifier = Modifier.size(12.dp)
                         )
@@ -1183,7 +1249,7 @@ fun SwipeableTaskRow(
                 color = prioColor.copy(alpha = 0.14f)
             ) {
                 Text(
-                    text = task.priority.label,
+                    text = stringResource(task.priority.labelRes),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = prioColor,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
