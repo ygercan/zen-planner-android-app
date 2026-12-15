@@ -90,7 +90,6 @@ fun ZenPlannerApp(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var settingsOpen by remember { mutableStateOf(false) }
-    var moreHubOpen by remember { mutableStateOf(false) }
     var quickAddOpen by remember { mutableStateOf(false) }
     var quickAddOverrideKind by remember { mutableStateOf<QuickAddKind?>(null) }
     var updateSheetOpen by remember { mutableStateOf(false) }
@@ -108,7 +107,6 @@ fun ZenPlannerApp(
         }
         if (mappedKind != null) {
             settingsOpen = false
-            moreHubOpen = false
             remindersSheetOpen = false
             updateSheetOpen = false
             activeLongPressItem = null
@@ -214,15 +212,40 @@ fun ZenPlannerApp(
     }
 
     val enabledModules = uiState.planner.modules.filter { it.enabled }
-    val primaryModules = enabledModules.filter { it.showInBottomBar == true }
-    val secondaryModules = enabledModules.filter { it.showInBottomBar != true }
-    val homeTab = primaryModules.firstOrNull()?.id ?: enabledModules.firstOrNull()?.id ?: TabId.TODAY
-    val isSecondaryActive = secondaryModules.any { it.id == uiState.activeTab }
-    val activeModuleLabel = uiState.planner.modules.firstOrNull { it.id == uiState.activeTab }?.label
-        ?: uiState.activeTab.defaultLabel
+    val enabledTabIds = enabledModules.map { it.id }.toSet().ifEmpty { setOf(TabId.TODAY) }
+    val visibleHubs = NavHub.entries.filter { hub -> hub.tabs.any { it in enabledTabIds } }.ifEmpty { listOf(NavHub.TODAY) }
+    val activeHub = NavHub.forTab(uiState.activeTab).let { if (it in visibleHubs) it else visibleHubs.first() }
+    val homeTab = if (TabId.TODAY in enabledTabIds) TabId.TODAY else enabledModules.firstOrNull()?.id ?: TabId.TODAY
+
+    var lastPlanTab by remember { mutableStateOf(TabId.WORK) }
+    var lastRhythmTab by remember { mutableStateOf(TabId.HABITS) }
+    var lastVaultTab by remember { mutableStateOf(TabId.GROCERIES) }
+
+    LaunchedEffect(uiState.activeTab) {
+        when (NavHub.forTab(uiState.activeTab)) {
+            NavHub.PLAN -> lastPlanTab = uiState.activeTab
+            NavHub.RHYTHM -> lastRhythmTab = uiState.activeTab
+            NavHub.VAULT -> lastVaultTab = uiState.activeTab
+            NavHub.TODAY -> Unit
+        }
+    }
+
+    fun preferredTabForHub(hub: NavHub): TabId {
+        val remembered = when (hub) {
+            NavHub.TODAY -> TabId.TODAY
+            NavHub.PLAN -> lastPlanTab
+            NavHub.RHYTHM -> lastRhythmTab
+            NavHub.VAULT -> lastVaultTab
+        }
+        return if (remembered in enabledTabIds) {
+            remembered
+        } else {
+            hub.tabs.firstOrNull { it in enabledTabIds } ?: homeTab
+        }
+    }
 
     BackHandler(
-        enabled = activeCelebrationBadge != null || remindersSheetOpen || updateSheetOpen || quickAddOpen || moreHubOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
+        enabled = activeCelebrationBadge != null || remindersSheetOpen || updateSheetOpen || quickAddOpen || settingsOpen || activeLongPressItem != null || uiState.activeTab != homeTab
     ) {
         when {
             activeCelebrationBadge != null -> viewModel.dismissCurrentBadgeCelebration()
@@ -232,7 +255,6 @@ fun ZenPlannerApp(
                 quickAddOpen = false
                 quickAddOverrideKind = null
             }
-            moreHubOpen -> moreHubOpen = false
             settingsOpen -> settingsOpen = false
             activeLongPressItem != null -> activeLongPressItem = null
             uiState.activeTab != homeTab -> viewModel.setActiveTab(homeTab)
@@ -253,16 +275,11 @@ fun ZenPlannerApp(
                 topBar = {
                     Column {
                         MobileTopBar(
+                            activeHub = activeHub,
                             activeTab = uiState.activeTab,
-                            activeLabel = activeModuleLabel,
-                            isSecondaryModule = isSecondaryActive,
-                            isSettingsOpen = false,
                             selectedDateIso = uiState.selectedDateIso,
-                            themeMode = uiState.planner.themeMode,
                             remindersEnabled = uiState.planner.remindersEnabled,
-                            onBack = { viewModel.setActiveTab(homeTab) },
                             onOpenReminders = { remindersSheetOpen = true },
-                            onCycleTheme = { viewModel.cycleThemeMode() },
                             onOpenSettings = { settingsOpen = true }
                         )
                         if (!updateBannerDismissed) {
@@ -286,78 +303,58 @@ fun ZenPlannerApp(
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
                     ) {
-                        Crossfade(targetState = uiState.activeTab, label = "tab_crossfade") { tab ->
-                            when (tab) {
-                                TabId.TODAY -> TodayScreen(
+                        Crossfade(targetState = activeHub, label = "hub_crossfade") { hub ->
+                            when (hub) {
+                                NavHub.TODAY -> TodayScreen(
                                     uiState = uiState,
                                     viewModel = viewModel,
-                                    onNavigate = { viewModel.setActiveTab(it) },
+                                    onNavigate = { target ->
+                                        if (target in enabledTabIds) {
+                                            viewModel.setActiveTab(target)
+                                        }
+                                    },
                                     onLongPress = { activeLongPressItem = it },
                                     onDeletedWithUndo = ::showUndoSnackbar,
                                     onQuickAdd = { quickAddOpen = true }
                                 )
-                                TabId.WORK -> WorkScreen(
+                                NavHub.PLAN -> PlanHubScreen(
                                     uiState = uiState,
                                     viewModel = viewModel,
+                                    enabledTabs = enabledTabIds,
+                                    activeTab = if (uiState.activeTab in NavHub.PLAN.tabs) uiState.activeTab else preferredTabForHub(NavHub.PLAN),
+                                    onSelectTab = { viewModel.setActiveTab(it) },
+                                    calendarSelectedIso = calendarSelectedIso,
+                                    onSelectCalendarDateIso = { calendarSelectedIso = it },
                                     onLongPress = { activeLongPressItem = it },
                                     onDeletedWithUndo = ::showUndoSnackbar,
                                     onQuickAdd = { quickAddOpen = true }
                                 )
-                                TabId.CALENDAR -> CalendarScreen(
+                                NavHub.RHYTHM -> RhythmHubScreen(
                                     uiState = uiState,
                                     viewModel = viewModel,
-                                    selectedIso = calendarSelectedIso,
-                                    onSelectDateIso = { calendarSelectedIso = it },
+                                    enabledTabs = enabledTabIds,
+                                    activeTab = if (uiState.activeTab in NavHub.RHYTHM.tabs) uiState.activeTab else preferredTabForHub(NavHub.RHYTHM),
+                                    onSelectTab = { viewModel.setActiveTab(it) },
                                     onLongPress = { activeLongPressItem = it },
                                     onDeletedWithUndo = ::showUndoSnackbar,
                                     onQuickAdd = { quickAddOpen = true }
                                 )
-                                TabId.GROCERIES -> GroceriesScreen(
+                                NavHub.VAULT -> VaultHubScreen(
                                     uiState = uiState,
                                     viewModel = viewModel,
-                                    activeList = activeGroceryList,
-                                    onSelectList = { activeGroceryList = it },
-                                    onLongPress = { activeLongPressItem = it },
-                                    onDeletedWithUndo = ::showUndoSnackbar,
-                                    onQuickAdd = { quickAddOpen = true }
-                                )
-                                TabId.SELFCARE -> SelfCareScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onLongPress = { activeLongPressItem = it },
-                                    onDeletedWithUndo = ::showUndoSnackbar,
-                                    onQuickAdd = { quickAddOpen = true }
-                                )
-                                TabId.FITNESS -> FitnessScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onLongPress = { activeLongPressItem = it },
-                                    onDeletedWithUndo = ::showUndoSnackbar,
-                                    onQuickAdd = { quickAddOpen = true }
-                                )
-                                TabId.HABITS -> HabitsScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onLongPress = { activeLongPressItem = it },
-                                    onDeletedWithUndo = ::showUndoSnackbar,
-                                    onQuickAdd = { quickAddOpen = true }
-                                )
-                                TabId.NOTES -> NotesScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
+                                    enabledTabs = enabledTabIds,
+                                    activeTab = if (uiState.activeTab in NavHub.VAULT.tabs) uiState.activeTab else preferredTabForHub(NavHub.VAULT),
+                                    onSelectTab = { viewModel.setActiveTab(it) },
+                                    activeGroceryList = activeGroceryList,
+                                    onSelectGroceryList = { activeGroceryList = it },
                                     selectedNoteId = selectedNoteId,
                                     onSelectNoteId = { selectedNoteId = it },
-                                    onDeletedWithUndo = ::showUndoSnackbar,
                                     onCreateNote = {
                                         val id = viewModel.createNote()
                                         selectedNoteId = id
-                                    }
-                                )
-                                TabId.FINANCE -> FinanceScreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    selectedMonthKey = financeMonthKey,
-                                    onChangeMonthKey = { financeMonthKey = it },
+                                    },
+                                    selectedFinanceMonthKey = financeMonthKey,
+                                    onChangeFinanceMonthKey = { financeMonthKey = it },
                                     onLongPress = { activeLongPressItem = it },
                                     onDeletedWithUndo = ::showUndoSnackbar,
                                     onQuickAdd = { quickAddOpen = true }
@@ -371,12 +368,10 @@ fun ZenPlannerApp(
             // 3. Bottom Bar with Centered Quick Add (hidden on full-screen Settings)
             if (!settingsOpen) {
                 FloatingFrostedBottomBar(
-                    primaryModules = primaryModules,
+                    visibleHubs = visibleHubs,
+                    activeHub = activeHub,
                     activeTab = uiState.activeTab,
-                    hasSecondaryModules = secondaryModules.isNotEmpty(),
-                    isSecondaryActive = isSecondaryActive,
-                    onSelectTab = { viewModel.setActiveTab(it) },
-                    onOpenMore = { moreHubOpen = true },
+                    onSelectHub = { hub -> viewModel.setActiveTab(preferredTabForHub(hub)) },
                     onQuickAdd = {
                         if (uiState.activeTab == TabId.NOTES) {
                             val id = viewModel.createNote()
@@ -450,18 +445,7 @@ fun ZenPlannerApp(
                 }
             }
 
-            // 5. Modal Bottom Sheets
-            if (moreHubOpen) {
-                ModulesHubSheet(
-                    uiState = uiState,
-                    secondaryModules = secondaryModules,
-                    activeTab = uiState.activeTab,
-                    onSelectModule = { viewModel.setActiveTab(it) },
-                    onOpenSettings = { settingsOpen = true },
-                    onDismiss = { moreHubOpen = false }
-                )
-            }
-
+            // 6. Modal Bottom Sheets
             if (quickAddOpen) {
                 QuickAddSheet(
                     activeTab = uiState.activeTab,

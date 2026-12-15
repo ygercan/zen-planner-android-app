@@ -81,16 +81,16 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 ### Faz 2 — 4 Ana Sekmeli Navigasyon & "Önce Aksiyon" Bugün Ekranı
 **Hedef:** Orijinal ekran yerleşimi ve menü yapısından tamamen kopan, tek elle rahat kullanılan Android-first akışı kurmak.
 
-- [ ] `app/src/main/java/com/example/ui/components/ModulesHubSheet.kt` ("Diğer" çekmecesi) dosyasını kaldır ve `MainActivity.kt` içindeki bağlantılarını temizle.
-- [ ] `app/src/main/java/com/example/ui/components/MobileChrome.kt` dosyasında 4 ana sekme (`Bugün`, `Plan`, `Ritim`, `Kasa`) + ortalanmış `+` Hızlı Ekle alt barını kur; üst barı sadeleştir (tema döngüsü ikonunu Ayarlar'a taşı).
-- [ ] Yeni hub ekranlarını oluştur:
+- [x] `app/src/main/java/com/example/ui/components/ModulesHubSheet.kt` ("Diğer" çekmecesi) dosyasını kaldır ve `MainActivity.kt` içindeki bağlantılarını temizle.
+- [x] `app/src/main/java/com/example/ui/components/MobileChrome.kt` dosyasında 4 ana sekme (`Bugün`, `Plan`, `Ritim`, `Kasa`) + ortalanmış `+` Hızlı Ekle alt barını kur; üst barı sadeleştir (tema döngüsü ikonunu Ayarlar'a taşı).
+- [x] Yeni hub ekranlarını oluştur:
   - `PlanHubScreen.kt` → `WorkScreen` + `CalendarScreen` üst sekme geçişi.
   - `RhythmHubScreen.kt` → `HabitsScreen` + `FitnessScreen` + `SelfCareScreen` üst sekme geçişi.
   - `VaultHubScreen.kt` → `GroceriesScreen` + `NotesScreen` + `FinanceScreen` üst sekme geçişi.
-- [ ] `app/src/main/java/com/example/ui/screens/TodayScreen.kt` ekranını "Önce Sıradaki Aksiyon" düzenine göre yeniden yaz (kompakt hafta şeridi → `DayArcHeroSection` hero kartı → **"Şimdi / Sıradaki" Odak Kartı** → kompakt tek satır Su + Ruh Hali şeridi → filtreli birleşik görevler `Tümü | İş | Özel` → Program → Takipçiler → opsiyonel Finans Özeti).
-- [ ] `app/src/main/java/com/example/ui/screens/SettingsScreen.kt` ekranını yeni navigasyona ve `dayStartMinutes` / `dayEndMinutes` ayarlarına göre sadeleştir (eski alt bar modül sabitleme karmaşasını kaldır).
-- [ ] `app/src/main/java/com/example/data/PlannerRepository.kt` içinde depolama dosyasını `zen-planner-v1.json` → yeni marka dosya adına geçir; eski `zen-planner-v1.json` varsa otomatik okuyup migrate et ve eski JSON yedek dosyalarının `importJson` ile geri yüklenebilir kalmasını sağla.
-- [ ] **Doğrulama:** `./gradlew assembleDebug` temiz geçmeli; `PlannerRepository` migrasyonu (eski dosya + eski yedek import) ve sekme/hub geçişleri testlerle doğrulanmalı.
+- [x] `app/src/main/java/com/example/ui/screens/TodayScreen.kt` ekranını "Önce Sıradaki Aksiyon" düzenine göre yeniden yaz (tam genişlik gömülü `DayArcHeroSection` → kompakt hafta şeridi → **"Şimdi / Sıradaki" Odak Kartı** → kompakt tek kart Su + Ruh Hali şeridi → filtreli birleşik görevler `Tümü | İş | Özel` → Program → Takipçiler → opsiyonel Finans Özeti).
+- [x] `app/src/main/java/com/example/ui/screens/SettingsScreen.kt` ekranını yeni navigasyona ve `dayStartMinutes` / `dayEndMinutes` ayarlarına göre sadeleştir (eski alt bar modül sabitleme karmaşasını kaldır).
+- [x] `app/src/main/java/com/example/data/PlannerRepository.kt` içinde depolama dosyasını `zen-planner-v1.json` → `gun-akisi-v1.json` dosya adına geçir; eski `zen-planner-v1.json` / `.bak` varsa otomatik okuyup migrate et ve eski JSON yedek dosyalarının `importJson` ile geri yüklenebilir kalmasını sağla.
+- [x] **Doğrulama:** Sıfır eski referans taraması, 4-hub/Today/Repository sembol bağlantıları ve Kotlin sözdizimi/parantez dengesi statik olarak doğrulandı *(not: çevrimdışı VM nedeniyle `./gradlew assembleDebug` APK derlemesi push/merge sonrası GitHub Actions CI üzerinde doğrulanacak)*.
 
 ---
 

@@ -13,9 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -37,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.model.TabId
 import com.example.model.ThemeMode
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
@@ -67,9 +65,6 @@ fun SettingsScreen(
     val modules = state.modules
     val enabledModules = modules.filter { it.enabled }
     val enabledCount = enabledModules.size
-    val bottomBarIds = enabledModules.filter { it.showInBottomBar == true }.map { it.id }.toSet()
-    val maxBottomBar = if (enabledCount > 4) 3 else 4
-    val bottomBarFull = bottomBarIds.size >= maxBottomBar
 
     var confirmClear by remember { mutableStateOf(false) }
     var importExpanded by remember { mutableStateOf(false) }
@@ -241,80 +236,41 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Modules On/Off & Reordering Card
+        // 2. Modules On/Off Card
         item(key = "settings_modules") {
             ZenCard(accentGlow = colors.accentSelfCare) {
                 SectionHeaderRow(
-                    title = "Modüller & Sıralama",
+                    title = "Yaşam Modülleri",
                     badgeText = "$enabledCount/${modules.size}",
                     accent = colors.accentSelfCare,
                     softAccent = colors.pastelLavender
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Alt çubukta ${bottomBarIds.size}/$maxBottomBar modül seçili. Hızlı ekle (+) alt çubuğun ortasındadır; diğer aktif modüller 'Diğer' menüsünde yer alır.",
+                    text = "Alt çubukta 4 ana sekme (Bugün, Plan, Ritim, Kasa) yer alır. İstediğin alt modülleri buradan açıp kapatabilirsin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted
                 )
                 Spacer(Modifier.height(12.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    modules.forEachIndexed { idx, mod ->
-                        val isLastEnabled = mod.enabled && enabledCount <= 1
+                    modules.forEach { mod ->
+                        val isAlwaysActive = mod.id == TabId.TODAY || (mod.enabled && enabledCount <= 1)
+                        val hub = NavHub.forTab(mod.id)
                         val accent = tabAccent(mod.id, colors)
                         val softTint = tabPastelTint(mod.id, colors)
-                        val placementLabel = when {
-                            !mod.enabled -> "Kapalı"
-                            bottomBarIds.contains(mod.id) -> "Alt Çubuk"
-                            else -> "Diğer Menüsü"
-                        }
+                        val placementLabel = if (!mod.enabled) "Kapalı" else "${hub.label} sekmesi"
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(colors.surfaceSoft)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                                 .testTag("module_setting_${mod.id.name.lowercase()}"),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.moveModule(mod.id, up = true)
-                                    },
-                                    enabled = idx > 0,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.KeyboardArrowUp,
-                                        contentDescription = "Yukarı taşı",
-                                        tint = if (idx > 0) colors.inkMuted else colors.inkMuted.copy(alpha = 0.25f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.moveModule(mod.id, up = false)
-                                    },
-                                    enabled = idx < modules.lastIndex,
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = "Aşağı taşı",
-                                        tint = if (idx < modules.lastIndex) colors.inkMuted else colors.inkMuted.copy(alpha = 0.25f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
@@ -342,69 +298,19 @@ fun SettingsScreen(
                                 Text(
                                     text = placementLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = if (bottomBarIds.contains(mod.id)) accent else colors.inkMuted
+                                    color = if (mod.enabled) accent else colors.inkMuted
                                 )
-                            }
-
-                            if (mod.enabled) {
-                                val isPinned = bottomBarIds.contains(mod.id)
-                                val canPinToggle = isPinned || !bottomBarFull
-                                Surface(
-                                    onClick = {
-                                        if (canPinToggle) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            viewModel.toggleModuleBottomBar(mod.id)
-                                        }
-                                    },
-                                    enabled = canPinToggle,
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isPinned) softTint else colors.cardSolid.copy(
-                                        alpha = if (canPinToggle) 1f else 0.45f
-                                    ),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isPinned) accent.copy(alpha = 0.5f) else colors.border.copy(
-                                            alpha = if (canPinToggle) 1f else 0.45f
-                                        )
-                                    ),
-                                    modifier = Modifier.testTag("module_bottom_bar_${mod.id.name.lowercase()}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                            contentDescription = if (isPinned) "Alt çubuktan çıkar" else "Alt çubuğa ekle",
-                                            tint = if (isPinned) accent else colors.inkMuted.copy(
-                                                alpha = if (canPinToggle) 1f else 0.45f
-                                            ),
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = "Alt Bar",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                fontWeight = if (isPinned) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isPinned) accent else colors.inkMuted.copy(
-                                                alpha = if (canPinToggle) 1f else 0.45f
-                                            )
-                                        )
-                                    }
-                                }
                             }
 
                             Switch(
                                 checked = mod.enabled,
                                 onCheckedChange = {
-                                    if (!isLastEnabled) {
+                                    if (!isAlwaysActive) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.toggleModuleEnabled(mod.id)
                                     }
                                 },
-                                enabled = !isLastEnabled,
+                                enabled = !isAlwaysActive,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = colors.cardSolid,
                                     checkedTrackColor = accent
@@ -580,7 +486,7 @@ fun SettingsScreen(
 
         // 4.5 Home Screen Quick-Entry Widget Card
         item(key = "settings_home_widget") {
-            val todayIso = DateUtils.getTodayIso()
+            val todayIso = uiState.todayIso
             val todayLog = state.dayLogs[todayIso] ?: com.example.model.DayLog()
             val todayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
             val doneTasksCount = todayTasks.count { it.done }
