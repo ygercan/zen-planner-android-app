@@ -34,7 +34,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.theme.ZenTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -118,7 +120,9 @@ fun ZenSwipeRow(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isCompleted) "Geri Al" else "Tamamla",
+                                text = stringResource(
+                                    if (isCompleted) R.string.swipe_undo_complete else R.string.swipe_complete
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = completeAccent
                             )
@@ -129,7 +133,7 @@ fun ZenSwipeRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Sil",
+                                text = stringResource(R.string.swipe_delete),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accentPrivate
                             )

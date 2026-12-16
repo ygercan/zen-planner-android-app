@@ -19,17 +19,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.CalendarEvent
 import com.example.model.EventCategory
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.util.DateUtils
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun CalendarScreen(
@@ -42,8 +46,10 @@ fun CalendarScreen(
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val appLocale = LocalAppLocale.current
     val haptic = LocalHapticFeedback.current
     val todayIso = uiState.todayIso
+    val deletedEventMsg = stringResource(R.string.cal_undo_event)
 
     val initCal = DateUtils.parseIsoCalendar(selectedIso)
     var viewYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
@@ -58,7 +64,7 @@ fun CalendarScreen(
         viewMonth = c.get(Calendar.MONTH)
     }
 
-    val monthKey = String.format("%04d-%02d", viewYear, viewMonth + 1)
+    val monthKey = String.format(Locale.US, "%04d-%02d", viewYear, viewMonth + 1)
     val selectedDayEvents = uiState.planner.events.filter { it.date == selectedIso }
     val monthEvents = uiState.planner.events.filter { it.date.startsWith(monthKey) }
 
@@ -100,16 +106,20 @@ fun CalendarScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             shiftMonth(-1)
                         }) {
-                            Icon(Icons.Filled.ChevronLeft, "Önceki ay", tint = colors.inkPrimary)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronLeft,
+                                contentDescription = stringResource(R.string.cal_prev_month),
+                                tint = colors.inkPrimary
+                            )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = DateUtils.formatMonthYearTitle(y, m),
+                                text = DateUtils.formatMonthYearTitle(y, m, appLocale),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.inkPrimary
                             )
                             Text(
-                                text = "← Ay değiştirmek için kaydır →",
+                                text = stringResource(R.string.cal_swipe_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkMuted
                             )
@@ -118,14 +128,18 @@ fun CalendarScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             shiftMonth(1)
                         }) {
-                            Icon(Icons.Filled.ChevronRight, "Sonraki ay", tint = colors.inkPrimary)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = stringResource(R.string.cal_next_month),
+                                tint = colors.inkPrimary
+                            )
                         }
                     }
 
                     Spacer(Modifier.height(10.dp))
 
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        DateUtils.DAY_NAMES_SHORT.forEach { d ->
+                        DateUtils.shortDayNames(appLocale).forEach { d ->
                             Text(
                                 text = d,
                                 style = MaterialTheme.typography.labelSmall,
@@ -205,8 +219,8 @@ fun CalendarScreen(
         item(key = "selected_day_events") {
             ZenCard(accentGlow = colors.accentSelfCare) {
                 SectionHeaderRow(
-                    title = DateUtils.formatTurkishLongDate(selectedIso),
-                    badgeText = "${selectedDayEvents.size} etkinlik",
+                    title = DateUtils.formatLongDate(selectedIso, appLocale),
+                    badgeText = stringResource(R.string.cal_events_count_badge, selectedDayEvents.size),
                     accent = colors.accentWater,
                     softAccent = colors.pastelSky
                 )
@@ -214,10 +228,10 @@ fun CalendarScreen(
                 if (selectedDayEvents.isEmpty()) {
                     ZenEmptyState(
                         icon = Icons.Outlined.Event,
-                        title = "Bu gün için etkinlik yok",
-                        subtitle = "+ butonuna dokunarak bu tarihe etkinlik ekle",
+                        title = stringResource(R.string.cal_empty_title),
+                        subtitle = stringResource(R.string.cal_empty_sub),
                         accentColor = colors.accentWater,
-                        actionLabel = "Etkinlik Ekle",
+                        actionLabel = stringResource(R.string.cal_add_event),
                         onAction = onQuickAdd
                     )
                 } else {
@@ -226,9 +240,10 @@ fun CalendarScreen(
                             SwipeableEventRow(
                                 event = ev,
                                 accent = categoryColor(ev.category),
+                                locale = appLocale,
                                 onDelete = {
                                     viewModel.deleteEvent(ev.id)
-                                    onDeletedWithUndo("Etkinlik silindi")
+                                    onDeletedWithUndo(deletedEventMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.EventItem(ev)) }
                             )
@@ -243,7 +258,7 @@ fun CalendarScreen(
             item(key = "month_events_list") {
                 ZenCard(accentGlow = colors.accentWork) {
                     SectionHeaderRow(
-                        title = "Bu Aydaki Etkinlikler",
+                        title = stringResource(R.string.cal_month_events_title),
                         badgeText = "${monthEvents.size}",
                         accent = colors.accentWork,
                         softAccent = colors.pastelSage
@@ -254,10 +269,11 @@ fun CalendarScreen(
                             SwipeableEventRow(
                                 event = ev,
                                 accent = categoryColor(ev.category),
+                                locale = appLocale,
                                 showDate = true,
                                 onDelete = {
                                     viewModel.deleteEvent(ev.id)
-                                    onDeletedWithUndo("Etkinlik silindi")
+                                    onDeletedWithUndo(deletedEventMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.EventItem(ev)) }
                             )
@@ -273,11 +289,13 @@ fun CalendarScreen(
 private fun SwipeableEventRow(
     event: CalendarEvent,
     accent: Color,
+    locale: Locale,
     showDate: Boolean = false,
     onDelete: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val categoryLabel = stringResource(event.category.labelRes)
     ZenSwipeRow(
         itemKey = "ev_${event.id}_$showDate",
         onSwipeDelete = onDelete,
@@ -305,14 +323,18 @@ private fun SwipeableEventRow(
                     color = colors.inkPrimary
                 )
                 Text(
-                    text = if (showDate) "${DateUtils.formatTurkishLongDate(event.date)} • ${event.category.label}" else event.category.label,
+                    text = if (showDate) {
+                        "${DateUtils.formatLongDate(event.date, locale)} • $categoryLabel"
+                    } else {
+                        categoryLabel
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted
                 )
             }
             Surface(shape = CircleShape, color = accent.copy(alpha = 0.14f)) {
                 Text(
-                    text = event.category.label,
+                    text = categoryLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = accent,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)

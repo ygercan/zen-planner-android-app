@@ -1,28 +1,79 @@
 package com.example.model
 
+import androidx.annotation.StringRes
+import com.example.R
 import kotlinx.serialization.Serializable
+import java.util.Locale
 
 @Serializable
-enum class TabId(val defaultLabel: String) {
-    TODAY("Bugün"),
-    WORK("İş"),
-    CALENDAR("Takvim"),
-    GROCERIES("Alışveriş"),
-    SELFCARE("Bakım"),
-    FITNESS("Spor"),
-    HABITS("Alışkanlıklar"),
-    NOTES("Notlar"),
-    FINANCE("Finans")
+enum class AppLanguage(@StringRes val labelRes: Int) {
+    SYSTEM(R.string.lang_system),
+    EN(R.string.lang_english),
+    TR(R.string.lang_turkish)
+}
+
+@Serializable
+enum class AppCurrency(
+    val code: String,
+    val symbol: String,
+    @StringRes val labelRes: Int
+) {
+    TRY("TRY", "₺", R.string.currency_try),
+    USD("USD", "$", R.string.currency_usd),
+    EUR("EUR", "€", R.string.currency_eur),
+    GBP("GBP", "£", R.string.currency_gbp);
+
+    companion object {
+        private val EUROZONE_COUNTRIES = setOf(
+            "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE",
+            "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES"
+        )
+
+        fun defaultForLocale(locale: Locale = Locale.getDefault()): AppCurrency {
+            val country = locale.country.uppercase(Locale.US)
+            val lang = locale.language.lowercase(Locale.US)
+            return when {
+                country == "TR" || lang == "tr" -> TRY
+                country == "GB" || country == "UK" -> GBP
+                country in EUROZONE_COUNTRIES -> EUR
+                else -> USD
+            }
+        }
+
+        fun fromCodeOrDefault(code: String?, locale: Locale = Locale.getDefault()): AppCurrency {
+            val clean = code?.trim()?.uppercase(Locale.US)
+            return entries.firstOrNull { it.code == clean } ?: defaultForLocale(locale)
+        }
+    }
+}
+
+@Serializable
+enum class TabId(
+    val defaultLabel: String,
+    @StringRes val labelRes: Int
+) {
+    TODAY("Bugün", R.string.tab_today),
+    WORK("Görevler", R.string.tab_tasks),
+    CALENDAR("Takvim", R.string.tab_calendar),
+    GROCERIES("Alışveriş", R.string.tab_groceries),
+    SELFCARE("Bakım", R.string.tab_selfcare),
+    FITNESS("Spor", R.string.tab_fitness),
+    HABITS("Alışkanlıklar", R.string.tab_habits),
+    NOTES("Notlar", R.string.tab_notes),
+    FINANCE("Finans", R.string.tab_finance)
 }
 
 @Serializable
 enum class TaskCategory { WORK, PRIVATE }
 
 @Serializable
-enum class TaskPriority(val label: String) {
-    HIGH("Yüksek"),
-    MEDIUM("Orta"),
-    LOW("Düşük")
+enum class TaskPriority(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    HIGH("Yüksek", R.string.prio_high),
+    MEDIUM("Orta", R.string.prio_medium),
+    LOW("Düşük", R.string.prio_low)
 }
 
 @Serializable
@@ -55,11 +106,14 @@ data class TrackerCheck(
 )
 
 @Serializable
-enum class EventCategory(val label: String) {
-    WORK("İş"),
-    PRIVATE("Özel"),
-    FITNESS("Spor"),
-    SELFCARE("Bakım")
+enum class EventCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    WORK("İş", R.string.ev_work),
+    PRIVATE("Özel", R.string.ev_private),
+    FITNESS("Spor", R.string.ev_fitness),
+    SELFCARE("Bakım", R.string.ev_selfcare)
 }
 
 @Serializable
@@ -72,15 +126,21 @@ data class CalendarEvent(
 )
 
 @Serializable
-enum class GroceryListId(val label: String) {
-    WEEKLY("Haftalık Market"),
-    ESSENTIALS("Temel Ev İhtiyaçları")
+enum class GroceryListId(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    WEEKLY("Haftalık Market", R.string.groc_list_weekly),
+    ESSENTIALS("Temel Ev İhtiyaçları", R.string.groc_list_essentials)
 }
 
 @Serializable
-enum class GroceryCategory(val label: String) {
-    MARKET("Market"),
-    EV("Ev")
+enum class GroceryCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    MARKET("Market", R.string.groc_cat_market),
+    EV("Ev", R.string.groc_cat_home)
 }
 
 @Serializable
@@ -93,19 +153,25 @@ data class GroceryItem(
 )
 
 @Serializable
-enum class RoutinePeriod(val label: String) {
-    MORNING("Sabah Bakımı"),
-    NIGHT("Akşam Bakımı"),
-    OTHER("Ekstra & Takviye")
+enum class RoutinePeriod(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    MORNING("Sabah Bakımı", R.string.routine_morning),
+    NIGHT("Akşam Bakımı", R.string.routine_night),
+    OTHER("Ekstra & Takviye", R.string.routine_other)
 }
 
 @Serializable
-enum class RoutineTag(val label: String) {
-    TEMIZLE("Temizle"),
-    SERUM("Serum"),
-    NEMLENDIR("Nemlendir"),
-    SPF("SPF"),
-    TAKVIYE("Takviye")
+enum class RoutineTag(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    TEMIZLE("Temizle", R.string.routine_tag_cleanse),
+    SERUM("Serum", R.string.routine_tag_serum),
+    NEMLENDIR("Nemlendir", R.string.routine_tag_moisturize),
+    SPF("SPF", R.string.routine_tag_spf),
+    TAKVIYE("Takviye", R.string.routine_tag_supplement)
 }
 
 @Serializable
@@ -119,10 +185,13 @@ data class RoutineStep(
 )
 
 @Serializable
-enum class WorkoutType(val label: String) {
-    KUVVET("Kuvvet"),
-    KARDIYO("Kardiyo"),
-    MOBILITE("Mobilite")
+enum class WorkoutType(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    KUVVET("Kuvvet", R.string.workout_strength),
+    KARDIYO("Kardiyo", R.string.workout_cardio),
+    MOBILITE("Mobilite", R.string.workout_mobility)
 }
 
 @Serializable
@@ -146,10 +215,13 @@ data class HabitItem(
 )
 
 @Serializable
-enum class NoteFontFamily(val label: String) {
-    SANS("Sans"),
-    SERIF("Serif"),
-    MONO("Mono")
+enum class NoteFontFamily(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    SANS("Sans", R.string.note_font_sans),
+    SERIF("Serif", R.string.note_font_serif),
+    MONO("Mono", R.string.note_font_mono)
 }
 
 @Serializable
@@ -158,16 +230,19 @@ data class NotePage(
     val title: String,
     val content: String,
     val fontFamily: NoteFontFamily = NoteFontFamily.SANS,
-    val updatedAt: String = "Bugün"
+    val updatedAt: String = ""
 )
 
 @Serializable
-enum class IncomeCategory(val label: String) {
-    MAAS("Maaş"),
-    FREELANCE("Freelance"),
-    YATIRIM("Yatırım"),
-    EK_GELIR("Ek Gelir"),
-    DIGER("Diğer")
+enum class IncomeCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    MAAS("Maaş", R.string.inc_salary),
+    FREELANCE("Freelance", R.string.inc_freelance),
+    YATIRIM("Yatırım", R.string.inc_investment),
+    EK_GELIR("Ek Gelir", R.string.inc_extra),
+    DIGER("Diğer", R.string.inc_other)
 }
 
 @Serializable
@@ -180,12 +255,15 @@ data class IncomeItem(
 )
 
 @Serializable
-enum class ExpenseCategory(val label: String) {
-    MARKET("Market"),
-    YEME_ICME("Yeme-İçme"),
-    ULASIM("Ulaşım"),
-    KISISEL("Kişisel"),
-    FATURALAR("Faturalar")
+enum class ExpenseCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    MARKET("Market", R.string.exp_groceries),
+    YEME_ICME("Yeme-İçme", R.string.exp_dining),
+    ULASIM("Ulaşım", R.string.exp_transport),
+    KISISEL("Kişisel", R.string.exp_personal),
+    FATURALAR("Faturalar", R.string.exp_bills)
 }
 
 @Serializable
@@ -207,17 +285,23 @@ data class BillItem(
 )
 
 @Serializable
-enum class MoodLevel(val label: String) {
-    LOW("Düşük"),
-    MID("Orta"),
-    HIGH("Yüksek")
+enum class MoodLevel(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    LOW("Düşük", R.string.mood_low),
+    MID("Orta", R.string.mood_mid),
+    HIGH("Yüksek", R.string.mood_high)
 }
 
 @Serializable
-enum class ThemeMode(val label: String) {
-    SYSTEM("Sistem"),
-    LIGHT("Açık"),
-    DARK("Koyu")
+enum class ThemeMode(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    SYSTEM("Sistem", R.string.theme_system),
+    LIGHT("Açık", R.string.theme_light),
+    DARK("Koyu", R.string.theme_dark)
 }
 
 @Serializable
@@ -269,7 +353,9 @@ data class PlannerState(
     val dailyTaskReminderTime: String = "09:30",
     val dailyHabitReminderTime: String = "20:30",
     val dayStartMinutes: Int = 390,
-    val dayEndMinutes: Int = 1170
+    val dayEndMinutes: Int = 1170,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val currencyCode: String = ""
 )
 
 data class PlannerMetrics(

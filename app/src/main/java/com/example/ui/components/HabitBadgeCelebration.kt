@@ -33,10 +33,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.HabitBadgeId
 import com.example.ui.theme.ZenColors
 import com.example.ui.theme.ZenTheme
@@ -303,7 +305,7 @@ fun BadgeUnlockCelebrationOverlay(
                             color = style.pastelTint
                         ) {
                             Text(
-                                text = "YENİ ROZET KAZANDIN!",
+                                text = stringResource(R.string.badge_unlock_banner),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.2.sp
@@ -358,7 +360,7 @@ fun BadgeUnlockCelebrationOverlay(
                             ) {
                                 Icon(
                                     imageVector = style.icon,
-                                    contentDescription = badge.title,
+                                    contentDescription = stringResource(badge.titleRes),
                                     tint = Color.White,
                                     modifier = Modifier.size(44.dp)
                                 )
@@ -366,14 +368,14 @@ fun BadgeUnlockCelebrationOverlay(
                         }
 
                         Text(
-                            text = badge.title,
+                            text = stringResource(badge.titleRes),
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.inkPrimary,
                             textAlign = TextAlign.Center
                         )
 
                         Text(
-                            text = badge.subtitle,
+                            text = stringResource(badge.subtitleRes),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkMuted,
                             textAlign = TextAlign.Center
@@ -394,7 +396,7 @@ fun BadgeUnlockCelebrationOverlay(
                             )
                         ) {
                             Text(
-                                text = "Harika!",
+                                text = stringResource(R.string.badge_celebrate_cta),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                         }

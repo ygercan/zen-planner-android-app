@@ -56,15 +56,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import android.content.Context
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.ZenTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -93,6 +97,7 @@ fun currentMinuteOfDay(): Int {
     return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
 }
 
+@Composable
 fun greetingForMinute(
     minuteOfDay: Int,
     dayStartMinutes: Int = 390,
@@ -103,23 +108,14 @@ fun greetingForMinute(
     val safeEnd = dayEndMinutes.coerceIn(safeStart + 240, 1380)
     val dawnThreshold = (safeStart - 60).coerceAtLeast(0)
     val eveningThreshold = (safeEnd - 90).coerceAtLeast(720)
-    return when {
-        norm in dawnThreshold until 720 -> "Günaydın"
-        norm in 720 until eveningThreshold -> "İyi Günler"
-        norm in eveningThreshold until 1350 -> "İyi Akşamlar"
-        else -> "İyi Geceler"
-    }
-}
-
-fun formatDurationShortTr(minutes: Int): String {
-    val safe = minutes.coerceAtLeast(0)
-    val h = safe / 60
-    val m = safe % 60
-    return when {
-        h > 0 && m > 0 -> "${h}s ${m}dk"
-        h > 0 -> "${h}s"
-        else -> "${m}dk"
-    }
+    return stringResource(
+        when {
+            norm in dawnThreshold until 720 -> R.string.greeting_morning
+            norm in 720 until eveningThreshold -> R.string.greeting_day
+            norm in eveningThreshold until 1350 -> R.string.greeting_evening
+            else -> R.string.greeting_night
+        }
+    )
 }
 
 private data class AtmosphericSkyStop(
@@ -231,6 +227,7 @@ private fun nightFactor(t: Float): Float = when {
 }.coerceIn(0f, 1f)
 
 private fun phaseMetaForMinute(
+    context: Context,
     minuteOfDay: Float,
     dayStartMinutes: Int,
     dayEndMinutes: Int
@@ -240,12 +237,28 @@ private fun phaseMetaForMinute(
     val m = ((minuteOfDay % 1440f) + 1440f) % 1440f
     return if (m >= safeStart && m < safeEnd) {
         when {
-            m < safeStart + 90 -> Triple(true, "Şafak", "Gün doğumu")
-            m > safeEnd - 90 -> Triple(true, "Gün batımı", "Ufka iniş")
-            else -> Triple(true, "Gündüz", "Güneş yayda")
+            m < safeStart + 90 -> Triple(
+                true,
+                context.getString(R.string.arc_phase_dawn),
+                context.getString(R.string.arc_phase_dawn_sub)
+            )
+            m > safeEnd - 90 -> Triple(
+                true,
+                context.getString(R.string.arc_phase_sunset),
+                context.getString(R.string.arc_phase_sunset_sub)
+            )
+            else -> Triple(
+                true,
+                context.getString(R.string.arc_phase_day),
+                context.getString(R.string.arc_phase_day_sub)
+            )
         }
     } else {
-        Triple(false, "Gece", "Ay gökyüzünde")
+        Triple(
+            false,
+            context.getString(R.string.arc_phase_night),
+            context.getString(R.string.arc_phase_night_sub)
+        )
     }
 }
 
@@ -267,6 +280,7 @@ fun DayArcHeroSection(
     modifier: Modifier = Modifier
 ) {
     val colors = ZenTheme.colors
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -349,8 +363,9 @@ fun DayArcHeroSection(
     val t = celT.value.coerceIn(0f, 2f)
     val displayIntMinutes = floor(displayMinutes).toInt()
     val clockLabel = formatMinutesAsClock(displayIntMinutes)
-    val (isDayPhase, phaseLabel, subPhaseDesc) = phaseMetaForMinute(displayMinutes, dayStartMinutes, dayEndMinutes)
+    val (isDayPhase, phaseLabel, subPhaseDesc) = phaseMetaForMinute(context, displayMinutes, dayStartMinutes, dayEndMinutes)
     val rangeLabel = "${formatMinutesAsClock(dayStartMinutes)} – ${formatMinutesAsClock(dayEndMinutes)}"
+    val a11yDesc = stringResource(R.string.arc_a11y_desc, phaseLabel, clockLabel, dailyPct)
 
     Box(modifier = modifier.fillMaxWidth()) {
         // 1. Embedded Full-Bleed Atmospheric Sky Canvas with Soft Vertical Fade Mask
@@ -410,7 +425,7 @@ fun DayArcHeroSection(
                     }
                 }
                 .semantics {
-                    contentDescription = "$phaseLabel, saat $clockLabel, günlük denge yüzde $dailyPct"
+                    contentDescription = a11yDesc
                 }
         ) {
             val w = size.width
@@ -714,7 +729,7 @@ fun DayArcHeroSection(
                             border = BorderStroke(1.dp, colors.solarAmber.copy(alpha = 0.35f))
                         ) {
                             Text(
-                                text = "Canlıya Dön ↺",
+                                text = stringResource(R.string.arc_back_to_live),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.solarAmber,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -729,7 +744,7 @@ fun DayArcHeroSection(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = "Gün Işığı",
+                    text = stringResource(R.string.arc_daylight),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkMuted
                 )
@@ -746,7 +761,7 @@ fun DayArcHeroSection(
                     color = if (isDayPhase) colors.pastelSage else colors.lunarIndigo.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "%$dailyPct denge",
+                        text = stringResource(R.string.arc_balance_pct, dailyPct),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = if (isDayPhase) colors.accentWork else colors.lunarIndigo,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)

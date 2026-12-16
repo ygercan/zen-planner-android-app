@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.example.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -198,12 +199,13 @@ object AppUpdateManager {
     }
 
     private fun evaluateReleaseDto(
+        context: Context,
         dto: GitHubReleaseDto,
         validSlug: String,
         currentVersion: String
     ): UpdateState {
         if (dto.tagName.isBlank()) {
-            return UpdateState.Error("Geçerli sürüm etiketi bulunamadı.")
+            return UpdateState.Error(context.getString(R.string.upd_err_no_tag))
         }
         val apkAsset = dto.assets.firstOrNull {
             it.name.lowercase(Locale.US).endsWith(".apk") &&
@@ -214,7 +216,7 @@ object AppUpdateManager {
         }
         if (apkAsset == null) {
             return UpdateState.Error(
-                "Yeni sürüm (${dto.tagName}) bulundu ancak indirilebilir APK dosyası eklenmemiş."
+                context.getString(R.string.upd_err_no_apk, dto.tagName)
             )
         }
         val safeHtmlUrl = if (isAllowedGitHubUrl(dto.htmlUrl)) {
@@ -226,9 +228,10 @@ object AppUpdateManager {
             ReleaseInfo(
                 tagName = dto.tagName,
                 versionName = normalizeVersion(dto.tagName),
-                title = dto.name?.takeIf { it.isNotBlank() } ?: "Sürüm ${dto.tagName}",
+                title = dto.name?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.upd_release_fallback_title, dto.tagName),
                 releaseNotes = dto.body?.trim()?.takeIf { it.isNotBlank() }
-                    ?: "Yeni sürüm iyileştirmeleri ve hata düzeltmeleri içerir.",
+                    ?: context.getString(R.string.upd_release_fallback_notes),
                 apkDownloadUrl = apkAsset.browserDownloadUrl,
                 apkSizeBytes = apkAsset.size,
                 htmlUrl = safeHtmlUrl
@@ -236,7 +239,11 @@ object AppUpdateManager {
         )
     }
 
-    suspend fun checkLatestRelease(repoSlug: String, currentVersion: String): UpdateState =
+    suspend fun checkLatestRelease(
+        context: Context,
+        repoSlug: String,
+        currentVersion: String
+    ): UpdateState =
         withContext(Dispatchers.IO) {
             val validSlug = validateRepoSlug(repoSlug) ?: return@withContext UpdateState.NotConfigured
             val latestUrl = "https://api.github.com/repos/$validSlug/releases/latest"
@@ -246,7 +253,7 @@ object AppUpdateManager {
                 when (code) {
                     200 -> {
                         val dto = json.decodeFromString<GitHubReleaseDto>(bodyText)
-                        evaluateReleaseDto(dto, validSlug, currentVersion)
+                        evaluateReleaseDto(context, dto, validSlug, currentVersion)
                     }
                     404 -> {
                         // /releases/latest returns 404 both for private repos AND for public repos
@@ -265,25 +272,25 @@ object AppUpdateManager {
                                 } ?: releases.firstOrNull()
 
                                 if (candidate != null) {
-                                    evaluateReleaseDto(candidate, validSlug, currentVersion)
+                                    evaluateReleaseDto(context, candidate, validSlug, currentVersion)
                                 } else {
                                     UpdateState.Error(
-                                        "Depo bulundu ancak henüz yayınlanmış bir Release yok ($validSlug). GitHub'da Releases veya Actions üzerinden bir sürüm yayınlayın."
+                                        context.getString(R.string.upd_err_no_releases, validSlug)
                                     )
                                 }
                             }
                             404 -> UpdateState.Error(
-                                "Depo bulunamadı veya gizli (Private) ($validSlug). Güncelleme kontrolü için deponun herkese açık (Public) olması gerekir."
+                                context.getString(R.string.upd_err_repo_not_found, validSlug)
                             )
-                            403 -> UpdateState.Error("GitHub API istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.")
-                            else -> UpdateState.Error("Güncelleme sunucusu yanıt vermedi (HTTP $listCode).")
+                            403 -> UpdateState.Error(context.getString(R.string.upd_err_rate_limit))
+                            else -> UpdateState.Error(context.getString(R.string.upd_err_http, listCode))
                         }
                     }
-                    403 -> UpdateState.Error("GitHub API istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.")
-                    else -> UpdateState.Error("Güncelleme sunucusu yanıt vermedi (HTTP $code).")
+                    403 -> UpdateState.Error(context.getString(R.string.upd_err_rate_limit))
+                    else -> UpdateState.Error(context.getString(R.string.upd_err_http, code))
                 }
             } catch (_: Exception) {
-                UpdateState.Error("İnternet bağlantısı kontrol edilemedi. Lütfen bağlantınızı kontrol edin.")
+                UpdateState.Error(context.getString(R.string.upd_err_network))
             }
         }
 
@@ -293,7 +300,9 @@ object AppUpdateManager {
         onProgress: (progress: Float, downloaded: Long, total: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         if (!isAllowedGitHubUrl(release.apkDownloadUrl)) {
-            return@withContext Result.failure(IllegalArgumentException("Geçersiz indirme adresi."))
+            return@withContext Result.failure(
+                IllegalArgumentException(context.getString(R.string.upd_err_invalid_url))
+            )
         }
 
         val updatesDir = File(context.cacheDir, UPDATE_DIR_NAME).apply { mkdirs() }
@@ -308,7 +317,9 @@ object AppUpdateManager {
         return@withContext try {
             while (true) {
                 if (!isAllowedGitHubUrl(currentUrl)) {
-                    return@withContext Result.failure(SecurityException("Güvenli olmayan yönlendirme engellendi."))
+                    return@withContext Result.failure(
+                        SecurityException(context.getString(R.string.upd_err_unsafe_redirect))
+                    )
                 }
                 conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -321,24 +332,32 @@ object AppUpdateManager {
                 val code = conn.responseCode
                 if (code in 300..399) {
                     val location = conn.getHeaderField("Location")
-                        ?: return@withContext Result.failure(IllegalStateException("Yönlendirme adresi eksik."))
+                        ?: return@withContext Result.failure(
+                            IllegalStateException(context.getString(R.string.upd_err_missing_redirect))
+                        )
                     conn.disconnect()
                     conn = null
                     redirects++
                     if (redirects > MAX_REDIRECTS) {
-                        return@withContext Result.failure(IllegalStateException("Çok fazla yönlendirme."))
+                        return@withContext Result.failure(
+                            IllegalStateException(context.getString(R.string.upd_err_too_many_redirects))
+                        )
                     }
                     currentUrl = URI(currentUrl).resolve(location).toString()
                     continue
                 }
 
                 if (code != 200) {
-                    return@withContext Result.failure(IllegalStateException("APK indirilemedi (HTTP $code)."))
+                    return@withContext Result.failure(
+                        IllegalStateException(context.getString(R.string.upd_err_download_http, code))
+                    )
                 }
 
                 val contentLength = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
                 if (contentLength > MAX_APK_BYTES) {
-                    return@withContext Result.failure(IllegalStateException("APK dosya boyutu güvenlik sınırını aşıyor."))
+                    return@withContext Result.failure(
+                        IllegalStateException(context.getString(R.string.upd_err_size_limit))
+                    )
                 }
 
                 var downloaded = 0L
@@ -356,7 +375,7 @@ object AppUpdateManager {
                                     buffer[3] != 0x04.toByte()
                                 ) {
                                     return@withContext Result.failure(
-                                        IllegalStateException("İndirilen dosya geçerli bir Android APK paketi değil.")
+                                        IllegalStateException(context.getString(R.string.upd_err_not_apk))
                                     )
                                 }
                                 firstChunkChecked = true
@@ -364,7 +383,7 @@ object AppUpdateManager {
                             downloaded += read
                             if (downloaded > MAX_APK_BYTES) {
                                 return@withContext Result.failure(
-                                    IllegalStateException("APK boyutu güvenlik sınırını aştı.")
+                                    IllegalStateException(context.getString(R.string.upd_err_size_limit))
                                 )
                             }
                             output.write(buffer, 0, read)
@@ -385,7 +404,7 @@ object AppUpdateManager {
                 return@withContext Result.success(targetFile)
             }
             @Suppress("UNREACHABLE_CODE")
-            Result.failure(IllegalStateException("İndirme tamamlanamadı."))
+            Result.failure(IllegalStateException(context.getString(R.string.upd_err_incomplete)))
         } catch (e: Exception) {
             if (tempFile.exists()) tempFile.delete()
             Result.failure(e)

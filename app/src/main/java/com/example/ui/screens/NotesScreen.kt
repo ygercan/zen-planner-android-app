@@ -21,10 +21,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.NoteFontFamily
 import com.example.ui.components.ZenCard
 import com.example.ui.components.ZenEmptyState
@@ -47,6 +49,8 @@ fun NotesScreen(
     val haptic = LocalHapticFeedback.current
     val notes = uiState.planner.notes
     val activeNote = notes.firstOrNull { it.id == selectedNoteId } ?: notes.firstOrNull()
+    val untitledLabel = stringResource(R.string.notes_untitled)
+    val deletedNoteMsg = stringResource(R.string.notes_undo_note)
 
     LazyColumn(
         modifier = Modifier
@@ -66,7 +70,7 @@ fun NotesScreen(
             ) {
                 notes.forEach { note ->
                     ZenPillButton(
-                        label = note.title.ifBlank { "Başlıksız Not" },
+                        label = note.title.ifBlank { untitledLabel },
                         selected = activeNote?.id == note.id,
                         onClick = { onSelectNoteId(note.id) },
                         activeColor = colors.accentSelfCare,
@@ -81,10 +85,10 @@ fun NotesScreen(
                 ZenCard(accentGlow = colors.accentSelfCare) {
                     ZenEmptyState(
                         icon = Icons.Outlined.Description,
-                        title = "Henüz not sayfası yok",
-                        subtitle = "+ butonuna dokunarak ilk sayfanı oluştur",
+                        title = stringResource(R.string.notes_empty_title),
+                        subtitle = stringResource(R.string.notes_empty_sub),
                         accentColor = colors.accentSelfCare,
-                        actionLabel = "Yeni Sayfa",
+                        actionLabel = stringResource(R.string.notes_new_page),
                         onAction = onCreateNote
                     )
                 }
@@ -107,7 +111,7 @@ fun NotesScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             NoteFontFamily.entries.forEach { family ->
                                 ZenPillButton(
-                                    label = family.label,
+                                    label = stringResource(family.labelRes),
                                     selected = activeNote.fontFamily == family,
                                     onClick = {
                                         viewModel.updateNote(activeNote.id, fontFamily = family)
@@ -123,11 +127,15 @@ fun NotesScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 viewModel.deleteNote(activeNote.id)
                                 onSelectNoteId(null)
-                                onDeletedWithUndo("Not silindi")
+                                onDeletedWithUndo(deletedNoteMsg)
                             },
                             modifier = Modifier.testTag("delete_note_btn")
                         ) {
-                            Icon(Icons.Outlined.DeleteOutline, "Notu sil", tint = colors.accentPrivate)
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = stringResource(R.string.notes_delete_desc),
+                                tint = colors.accentPrivate
+                            )
                         }
                     }
 
@@ -147,7 +155,7 @@ fun NotesScreen(
                         decorationBox = { inner ->
                             if (activeNote.title.isEmpty()) {
                                 Text(
-                                    "Not Başlığı...",
+                                    text = stringResource(R.string.notes_title_placeholder),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = colors.inkMuted.copy(alpha = 0.5f)
                                 )
@@ -158,7 +166,7 @@ fun NotesScreen(
 
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Son güncelleme: ${activeNote.updatedAt}",
+                        text = stringResource(R.string.notes_last_updated, activeNote.updatedAt),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkMuted
                     )
@@ -170,7 +178,12 @@ fun NotesScreen(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("• Madde" to "\n• ", "☐ Yapılacak" to "\n☐ ", "— Ayraç" to "\n———\n").forEach { (lbl, snippet) ->
+                        val snippets = listOf(
+                            stringResource(R.string.notes_snippet_bullet) to "\n• ",
+                            stringResource(R.string.notes_snippet_todo) to "\n☐ ",
+                            stringResource(R.string.notes_snippet_divider) to "\n———\n"
+                        )
+                        snippets.forEach { (lbl, snippet) ->
                             Surface(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -213,7 +226,7 @@ fun NotesScreen(
                             decorationBox = { inner ->
                                 if (activeNote.content.isEmpty()) {
                                     Text(
-                                        "Düşüncelerini, fikirlerini veya toplantı notlarını buraya yaz...",
+                                        text = stringResource(R.string.notes_body_placeholder),
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = colors.inkMuted.copy(alpha = 0.55f)
                                     )

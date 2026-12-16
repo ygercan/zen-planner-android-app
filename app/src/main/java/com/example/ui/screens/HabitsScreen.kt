@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -30,13 +31,16 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.HabitBadgeId
 import com.example.model.HabitItem
 import com.example.model.HabitStreakEngine
@@ -45,6 +49,7 @@ import com.example.model.WeekDayInfo
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.util.DateUtils
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 
@@ -58,10 +63,12 @@ fun HabitsScreen(
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val context = LocalContext.current
+    val appLocale = LocalAppLocale.current
     val haptic = LocalHapticFeedback.current
     val habits = uiState.planner.habits
     val todayIso = uiState.todayIso
-    val currentWeekDays = DateUtils.getWeekDays(todayIso)
+    val currentWeekDays = DateUtils.getWeekDays(todayIso, appLocale)
     val todayIdx = DateUtils.getDayOfWeekIndex(todayIso)
 
     val habitStatsMap = habits.associateWith { HabitStreakEngine.computeStats(it, todayIso, currentWeekDays) }
@@ -78,6 +85,7 @@ fun HabitsScreen(
 
     val earnedNow = HabitStreakEngine.evaluateEarnedBadges(habits, todayIso)
     val unlockedSet = (uiState.planner.unlockedHabitBadges.mapNotNull { HabitBadgeId.fromKey(it) } + earnedNow).toSet()
+    val deletedHabitMsg = stringResource(R.string.habits_undo_habit)
 
     val flameTransition = rememberInfiniteTransition(label = "flame_pulse")
     val flameScale by flameTransition.animateFloat(
@@ -123,7 +131,7 @@ fun HabitsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = "Günlük seri",
+                                contentDescription = stringResource(R.string.habits_streak_icon_desc),
                                 tint = Color.White,
                                 modifier = Modifier
                                     .size(30.dp)
@@ -132,17 +140,22 @@ fun HabitsScreen(
                         }
                         Column {
                             Text(
-                                text = "GÜNLÜK SERİ & RİTİM",
+                                text = stringResource(R.string.habits_eyebrow),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.inkMuted
                             )
                             Text(
-                                text = "$activeTopStreak Gün Aktif Seri",
+                                text = stringResource(R.string.habits_streak_title, activeTopStreak),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.inkPrimary
                             )
                             Text(
-                                text = "Rekor: $allTimeBestStreak gün • Bugün $todayDoneCount/${habits.size}",
+                                text = stringResource(
+                                    R.string.habits_streak_sub,
+                                    allTimeBestStreak,
+                                    todayDoneCount,
+                                    habits.size
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkMuted
                             )
@@ -151,7 +164,7 @@ fun HabitsScreen(
 
                     Surface(shape = CircleShape, color = colors.pastelSage) {
                         Text(
-                            text = "%$pct",
+                            text = stringResource(R.string.today_pct_badge, pct),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.accentWork,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
@@ -163,12 +176,12 @@ fun HabitsScreen(
             }
         }
 
-        // 2. Trophy Shelf / Rozet Koleksiyonu Card
+        // 2. Trophy Shelf / Badge Shelf Card
         item(key = "habits_badges_shelf") {
             ZenCard(accentGlow = colors.accentSelfCare, padding = PaddingValues(vertical = 16.dp)) {
                 Box(modifier = Modifier.padding(horizontal = 18.dp)) {
                     SectionHeaderRow(
-                        title = "Rozet Koleksiyonu",
+                        title = stringResource(R.string.habits_badges_title),
                         badgeText = "${unlockedSet.size}/${HabitBadgeId.entries.size}",
                         accent = colors.accentSelfCare,
                         softAccent = colors.pastelLavender
@@ -176,7 +189,7 @@ fun HabitsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Kazanılan rozetlere dokunarak kutlamayı tekrar izle",
+                    text = stringResource(R.string.habits_badges_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     modifier = Modifier.padding(horizontal = 18.dp)
@@ -193,7 +206,8 @@ fun HabitsScreen(
                     HabitBadgeId.entries.forEach { badge ->
                         val isUnlocked = unlockedSet.contains(badge)
                         val style = badgeVisualStyle(badge, colors)
-                        val progressText = HabitStreakEngine.badgeProgressText(badge, habits, todayIso)
+                        val progressText = HabitStreakEngine.badgeProgressText(context, badge, habits, todayIso)
+                        val badgeTitle = stringResource(badge.titleRes)
 
                         Surface(
                             modifier = Modifier
@@ -238,14 +252,14 @@ fun HabitsScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isUnlocked) style.icon else Icons.Filled.Lock,
-                                        contentDescription = badge.title,
+                                        contentDescription = badgeTitle,
                                         tint = if (isUnlocked) Color.White else colors.inkMuted.copy(alpha = 0.65f),
                                         modifier = Modifier.size(if (isUnlocked) 22.dp else 18.dp)
                                     )
                                 }
 
                                 Text(
-                                    text = badge.title,
+                                    text = badgeTitle,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold
                                     ),
@@ -256,7 +270,7 @@ fun HabitsScreen(
                                 )
 
                                 Text(
-                                    text = if (isUnlocked) "Kazanıldı ✓" else progressText,
+                                    text = if (isUnlocked) stringResource(R.string.habits_earned_pill) else progressText,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     color = if (isUnlocked) style.primaryColor else colors.inkMuted
                                 )
@@ -273,10 +287,10 @@ fun HabitsScreen(
                 ZenCard(accentGlow = colors.accentWork) {
                     ZenEmptyState(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = "Henüz alışkanlık yok",
-                        subtitle = "+ butonundan ilk alışkanlığını başlat ve serini yak",
+                        title = stringResource(R.string.habits_empty_title),
+                        subtitle = stringResource(R.string.habits_empty_sub),
                         accentColor = colors.accentWork,
-                        actionLabel = "Alışkanlık Ekle",
+                        actionLabel = stringResource(R.string.habits_add_cta),
                         onAction = onQuickAdd
                     )
                 }
@@ -286,6 +300,7 @@ fun HabitsScreen(
                 val stats = habitStatsMap[habit] ?: HabitStreakEngine.computeStats(habit, todayIso, currentWeekDays)
                 item(key = "habit_${habit.id}") {
                     HabitStreakCard(
+                        context = context,
                         habit = habit,
                         stats = stats,
                         weekDays = currentWeekDays,
@@ -294,7 +309,7 @@ fun HabitsScreen(
                         onToggleDay = { idx -> viewModel.toggleHabitDay(habit.id, idx) },
                         onDelete = {
                             viewModel.deleteHabit(habit.id)
-                            onDeletedWithUndo("Alışkanlık silindi")
+                            onDeletedWithUndo(deletedHabitMsg)
                         },
                         onLongClick = { onLongPress(LongPressItem.Habit(habit)) }
                     )
@@ -307,6 +322,7 @@ fun HabitsScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HabitStreakCard(
+    context: Context,
     habit: HabitItem,
     stats: HabitStreakStats,
     weekDays: List<WeekDayInfo>,
@@ -319,34 +335,33 @@ private fun HabitStreakCard(
     val colors = ZenTheme.colors
     val haptic = LocalHapticFeedback.current
     val effectiveDates = HabitStreakEngine.effectiveDateSet(habit, weekDays)
+
     val streakColor = when {
-        stats.currentStreak >= 7 -> colors.accentWork
-        stats.currentStreak >= 3 -> colors.accentPrivate
-        stats.currentStreak >= 1 -> colors.accentFitness
+        stats.currentStreak >= 7 -> colors.accentSelfCare
+        stats.currentStreak >= 3 -> colors.accentFitness
+        stats.currentStreak >= 1 -> colors.accentWork
         else -> colors.inkMuted
     }
     val streakBg = when {
-        stats.currentStreak >= 7 -> colors.pastelSage
-        stats.currentStreak >= 3 -> colors.pastelPeach
-        stats.currentStreak >= 1 -> colors.pastelAmber
+        stats.currentStreak >= 7 -> colors.pastelLavender
+        stats.currentStreak >= 3 -> colors.pastelAmber
+        stats.currentStreak >= 1 -> colors.pastelSage
         else -> colors.surfaceSoft
     }
 
+    val milestonePct = ((stats.currentStreak.toFloat() / stats.nextMilestoneTarget.toFloat()) * 100f)
+        .toInt().coerceIn(0, 100)
     val remainingDays = (stats.nextMilestoneTarget - stats.currentStreak).coerceAtLeast(1)
-    val milestonePct = ((stats.currentStreak.toFloat() / stats.nextMilestoneTarget.coerceAtLeast(1)) * 100f)
-        .toInt()
-        .coerceIn(0, 100)
+    val milestoneTitle = HabitStreakEngine.milestoneTitle(context, stats.currentStreak)
 
     ZenSwipeRow(
-        itemKey = "habit_row_${habit.id}",
+        itemKey = "habit_swipe_${habit.id}",
         isCompleted = stats.isTodayCompleted,
         completeAccent = colors.accentWork,
         onSwipeComplete = { onToggleDay(todayIdx) },
-        onSwipeDelete = onDelete,
-        onLongClick = onLongClick
+        onSwipeDelete = onDelete
     ) {
         ZenCard(
-            padding = PaddingValues(16.dp),
             accentGlow = if (stats.currentStreak >= 3) streakColor else colors.accentWork,
             modifier = Modifier
                 .fillMaxWidth()
@@ -376,9 +391,9 @@ private fun HabitStreakCard(
                     )
                     Text(
                         text = when {
-                            stats.isAtRiskToday -> "Serini korumak için bugünü işaretle • Rekor: ${stats.bestStreak}g"
-                            stats.bestStreak > 0 -> "En uzun seri: ${stats.bestStreak} gün"
-                            else -> "İlk gününü işaretleyip seriyi başlat"
+                            stats.isAtRiskToday -> stringResource(R.string.habits_risk_hint, stats.bestStreak)
+                            stats.bestStreak > 0 -> stringResource(R.string.habits_best_hint, stats.bestStreak)
+                            else -> stringResource(R.string.habits_start_hint)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (stats.isAtRiskToday) colors.accentFitness else colors.inkMuted
@@ -391,12 +406,12 @@ private fun HabitStreakCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Alarm,
-                                contentDescription = "Alışkanlık hatırlatıcısı",
+                                contentDescription = stringResource(R.string.habits_reminder_icon_desc),
                                 tint = colors.accentWork,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "Her gün ${habit.reminderTime}",
+                                text = stringResource(R.string.habits_reminder_prefix, habit.reminderTime),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -420,14 +435,14 @@ private fun HabitStreakCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.LocalFireDepartment,
-                            contentDescription = "Seri",
+                            contentDescription = stringResource(R.string.habits_streak_icon_desc),
                             tint = streakColor,
                             modifier = Modifier
                                 .size(15.dp)
                                 .scale(if (stats.currentStreak >= 3) flameScale else 1f)
                         )
                         Text(
-                            text = "${stats.currentStreak}g",
+                            text = stringResource(R.string.habits_streak_short, stats.currentStreak),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = streakColor
                         )
@@ -498,7 +513,7 @@ private fun HabitStreakCard(
                             if (checked) {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
-                                    contentDescription = "Tamamlandı",
+                                    contentDescription = stringResource(R.string.habits_checked_desc),
                                     tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -527,7 +542,7 @@ private fun HabitStreakCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${stats.nextMilestoneTitle} için $remainingDays gün kaldı",
+                    text = stringResource(R.string.habits_next_milestone_in, milestoneTitle, remainingDays),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                     color = colors.inkMuted
                 )

@@ -13,14 +13,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.*
 import com.example.ui.theme.ZenTheme
+import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.util.LocalAppCurrency
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerViewModel
 
 sealed interface LongPressItem {
@@ -46,7 +52,11 @@ fun ItemActionSheet(
     onDismiss: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val context = LocalContext.current
+    val appLocale = LocalAppLocale.current
+    val appCurrency = LocalAppCurrency.current
     val haptic = LocalHapticFeedback.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var primaryText by remember(item) {
         mutableStateOf(
@@ -78,12 +88,12 @@ fun ItemActionSheet(
         )
     }
 
-    var amountText by remember(item) {
+    var amountText by remember(item, appLocale) {
         mutableStateOf(
             when (item) {
-                is LongPressItem.Bill -> item.bill.amount.toString()
-                is LongPressItem.Income -> item.income.amount.toString()
-                is LongPressItem.Expense -> item.expense.amount.toString()
+                is LongPressItem.Bill -> CurrencyUtils.formatInput(item.bill.amount, appLocale)
+                is LongPressItem.Income -> CurrencyUtils.formatInput(item.income.amount, appLocale)
+                is LongPressItem.Expense -> CurrencyUtils.formatInput(item.expense.amount, appLocale)
                 else -> ""
             }
         )
@@ -120,19 +130,21 @@ fun ItemActionSheet(
         mutableStateOf((item as? LongPressItem.Income)?.income?.category ?: IncomeCategory.MAAS)
     }
 
-    val sheetTitle = when (item) {
-        is LongPressItem.TaskItem -> "Görevi Düzenle"
-        is LongPressItem.ScheduleItem -> "Program Bloğu"
-        is LongPressItem.TrackerItem -> "Takipçiyi Düzenle"
-        is LongPressItem.EventItem -> "Etkinliği Düzenle"
-        is LongPressItem.Grocery -> "Ürünü Düzenle"
-        is LongPressItem.Routine -> "Bakım Adımı"
-        is LongPressItem.Workout -> "Antrenmanı Düzenle"
-        is LongPressItem.Habit -> "Alışkanlığı Düzenle"
-        is LongPressItem.Bill -> "Faturayı Düzenle"
-        is LongPressItem.Income -> "Geliri Düzenle"
-        is LongPressItem.Expense -> "Gideri Düzenle"
-    }
+    val sheetTitle = stringResource(
+        when (item) {
+            is LongPressItem.TaskItem -> R.string.ias_title_task
+            is LongPressItem.ScheduleItem -> R.string.ias_title_schedule
+            is LongPressItem.TrackerItem -> R.string.ias_title_tracker
+            is LongPressItem.EventItem -> R.string.ias_title_event
+            is LongPressItem.Grocery -> R.string.ias_title_grocery
+            is LongPressItem.Routine -> R.string.ias_title_routine
+            is LongPressItem.Workout -> R.string.ias_title_workout
+            is LongPressItem.Habit -> R.string.ias_title_habit
+            is LongPressItem.Bill -> R.string.ias_title_bill
+            is LongPressItem.Income -> R.string.ias_title_income
+            is LongPressItem.Expense -> R.string.ias_title_expense
+        }
+    )
 
     fun saveChanges() {
         when (item) {
@@ -156,15 +168,15 @@ fun ItemActionSheet(
                 clearReminder = reminderTime == null
             )
             is LongPressItem.Bill -> {
-                val amt = amountText.replace(",", ".").toDoubleOrNull() ?: item.bill.amount
+                val amt = CurrencyUtils.parseInput(amountText, appLocale) ?: item.bill.amount
                 viewModel.updateBill(item.bill.id, primaryText, amt, extraText.toIntOrNull() ?: item.bill.dueDay)
             }
             is LongPressItem.Income -> {
-                val amt = amountText.replace(",", ".").toDoubleOrNull() ?: item.income.amount
+                val amt = CurrencyUtils.parseInput(amountText, appLocale) ?: item.income.amount
                 viewModel.updateIncome(item.income.id, primaryText, amt, incomeCategory)
             }
             is LongPressItem.Expense -> {
-                val amt = amountText.replace(",", ".").toDoubleOrNull() ?: item.expense.amount
+                val amt = CurrencyUtils.parseInput(amountText, appLocale) ?: item.expense.amount
                 viewModel.updateExpense(item.expense.id, primaryText, amt, expenseCategory)
             }
         }
@@ -174,17 +186,17 @@ fun ItemActionSheet(
 
     fun deleteItem() {
         val label = when (item) {
-            is LongPressItem.TaskItem -> { viewModel.deleteTask(item.task.id); "Görev silindi" }
-            is LongPressItem.ScheduleItem -> { viewModel.deleteSchedule(item.block.id); "Program bloğu silindi" }
-            is LongPressItem.TrackerItem -> { viewModel.deleteTrackerCheck(item.tracker.id); "Takipçi silindi" }
-            is LongPressItem.EventItem -> { viewModel.deleteEvent(item.event.id); "Etkinlik silindi" }
-            is LongPressItem.Grocery -> { viewModel.deleteGrocery(item.item.id); "Ürün silindi" }
-            is LongPressItem.Routine -> { viewModel.deleteRoutineStep(item.step.id); "Bakım adımı silindi" }
-            is LongPressItem.Workout -> { viewModel.deleteWorkout(item.entry.id); "Antrenman silindi" }
-            is LongPressItem.Habit -> { viewModel.deleteHabit(item.habit.id); "Alışkanlık silindi" }
-            is LongPressItem.Bill -> { viewModel.deleteBill(item.bill.id); "Fatura silindi" }
-            is LongPressItem.Income -> { viewModel.deleteIncome(item.income.id); "Gelir silindi" }
-            is LongPressItem.Expense -> { viewModel.deleteExpense(item.expense.id); "Gider silindi" }
+            is LongPressItem.TaskItem -> { viewModel.deleteTask(item.task.id); context.getString(R.string.today_undo_task) }
+            is LongPressItem.ScheduleItem -> { viewModel.deleteSchedule(item.block.id); context.getString(R.string.today_undo_schedule) }
+            is LongPressItem.TrackerItem -> { viewModel.deleteTrackerCheck(item.tracker.id); context.getString(R.string.today_undo_tracker) }
+            is LongPressItem.EventItem -> { viewModel.deleteEvent(item.event.id); context.getString(R.string.cal_undo_event) }
+            is LongPressItem.Grocery -> { viewModel.deleteGrocery(item.item.id); context.getString(R.string.groc_undo_item) }
+            is LongPressItem.Routine -> { viewModel.deleteRoutineStep(item.step.id); context.getString(R.string.selfcare_undo_step) }
+            is LongPressItem.Workout -> { viewModel.deleteWorkout(item.entry.id); context.getString(R.string.fitness_undo_workout) }
+            is LongPressItem.Habit -> { viewModel.deleteHabit(item.habit.id); context.getString(R.string.habits_undo_habit) }
+            is LongPressItem.Bill -> { viewModel.deleteBill(item.bill.id); context.getString(R.string.fin_undo_bill) }
+            is LongPressItem.Income -> { viewModel.deleteIncome(item.income.id); context.getString(R.string.fin_undo_income) }
+            is LongPressItem.Expense -> { viewModel.deleteExpense(item.expense.id); context.getString(R.string.fin_undo_expense) }
         }
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onDismiss()
@@ -193,6 +205,8 @@ fun ItemActionSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        scrimColor = Color.Black.copy(alpha = 0.44f),
         containerColor = colors.sheetSurface,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = {
@@ -204,240 +218,251 @@ fun ItemActionSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = sheetTitle,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = colors.inkPrimary
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = sheetTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.inkPrimary
+                )
 
-            // Quick contextual actions for tasks
-            if (item is LongPressItem.TaskItem) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ZenPillButton(
-                        label = if (item.task.done) "Tamamlanmadı Yap" else "Tamamla",
-                        selected = true,
-                        onClick = {
-                            viewModel.toggleTask(item.task.id)
-                            onDismiss()
-                        },
-                        activeColor = colors.accentWork,
-                        activeTextColor = Color.White
-                    )
-                    if (item.task.carryover || item.task.dueDate != DateUtils.getTodayIso()) {
+                // Quick contextual actions for tasks
+                if (item is LongPressItem.TaskItem) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         ZenPillButton(
-                            label = "Bugüne Taşı",
-                            selected = false,
+                            label = stringResource(
+                                if (item.task.done) R.string.ias_mark_undone else R.string.ias_mark_done
+                            ),
+                            selected = true,
                             onClick = {
-                                viewModel.moveCarryoverToToday(item.task.id)
+                                viewModel.toggleTask(item.task.id)
                                 onDismiss()
+                            },
+                            activeColor = colors.accentWork,
+                            activeTextColor = Color.White
+                        )
+                        if (item.task.carryover || item.task.dueDate != DateUtils.getTodayIso()) {
+                            ZenPillButton(
+                                label = stringResource(R.string.ias_move_today),
+                                selected = false,
+                                onClick = {
+                                    viewModel.moveCarryoverToToday(item.task.id)
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                }
+
+                ZenTextInput(
+                    value = primaryText,
+                    onValueChange = { primaryText = it },
+                    placeholder = stringResource(R.string.ias_title_placeholder),
+                    onDone = ::saveChanges,
+                    modifier = Modifier.fillMaxWidth().testTag("action_sheet_title_input")
+                )
+
+                when (item) {
+                    is LongPressItem.TaskItem -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TaskPriority.entries.forEach { p ->
+                                ZenPillButton(
+                                    label = stringResource(p.labelRes),
+                                    selected = taskPriority == p,
+                                    onClick = { taskPriority = p }
+                                )
                             }
+                        }
+                        ReminderTimePickerRow(
+                            selectedTime = reminderTime,
+                            accentColor = colors.accentWork,
+                            onSelectTime = { reminderTime = it }
                         )
                     }
-                }
-            }
-
-            ZenTextInput(
-                value = primaryText,
-                onValueChange = { primaryText = it },
-                placeholder = "Başlık...",
-                onDone = ::saveChanges,
-                modifier = Modifier.fillMaxWidth().testTag("action_sheet_title_input")
-            )
-
-            when (item) {
-                is LongPressItem.TaskItem -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TaskPriority.entries.forEach { p ->
-                            ZenPillButton(
-                                label = p.label,
-                                selected = taskPriority == p,
-                                onClick = { taskPriority = p }
-                            )
-                        }
+                    is LongPressItem.Habit -> {
+                        ReminderTimePickerRow(
+                            selectedTime = reminderTime,
+                            accentColor = colors.accentFitness,
+                            onSelectTime = { reminderTime = it }
+                        )
                     }
-                    ReminderTimePickerRow(
-                        selectedTime = reminderTime,
-                        accentColor = colors.accentWork,
-                        onSelectTime = { reminderTime = it }
-                    )
-                }
-                is LongPressItem.Habit -> {
-                    ReminderTimePickerRow(
-                        selectedTime = reminderTime,
-                        accentColor = colors.accentFitness,
-                        onSelectTime = { reminderTime = it }
-                    )
-                }
-                is LongPressItem.ScheduleItem -> {
-                    ZenTextInput(
-                        value = extraText,
-                        onValueChange = { extraText = it },
-                        placeholder = "Saat (örn. 10:30)",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                is LongPressItem.EventItem -> {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EventCategory.entries.forEach { c ->
-                            ZenPillButton(
-                                label = c.label,
-                                selected = eventCategory == c,
-                                onClick = { eventCategory = c }
-                            )
-                        }
-                    }
-                }
-                is LongPressItem.Grocery -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GroceryCategory.entries.forEach { c ->
-                            ZenPillButton(
-                                label = c.label,
-                                selected = groceryCategory == c,
-                                onClick = { groceryCategory = c }
-                            )
-                        }
-                    }
-                }
-                is LongPressItem.Routine -> {
-                    ZenTextInput(
-                        value = extraText,
-                        onValueChange = { extraText = it },
-                        placeholder = "Ürün notu (opsiyonel)",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RoutineTag.entries.forEach { t ->
-                            ZenPillButton(
-                                label = t.label,
-                                selected = routineTag == t,
-                                onClick = { routineTag = t }
-                            )
-                        }
-                    }
-                }
-                is LongPressItem.Workout -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    is LongPressItem.ScheduleItem -> {
                         ZenTextInput(
                             value = extraText,
-                            onValueChange = { extraText = it.filter { c -> c.isDigit() } },
-                            placeholder = "Süre (dk)",
-                            keyboardType = KeyboardType.Number,
-                            modifier = Modifier.width(110.dp)
+                            onValueChange = { extraText = it },
+                            placeholder = stringResource(R.string.ias_time_placeholder),
+                            modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                    is LongPressItem.EventItem -> {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            WorkoutType.entries.forEach { wt ->
+                            EventCategory.entries.forEach { c ->
                                 ZenPillButton(
-                                    label = wt.label,
-                                    selected = workoutType == wt,
-                                    onClick = { workoutType = wt }
+                                    label = stringResource(c.labelRes),
+                                    selected = eventCategory == c,
+                                    onClick = { eventCategory = c }
                                 )
                             }
                         }
                     }
-                }
-                is LongPressItem.Bill -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    is LongPressItem.Grocery -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GroceryCategory.entries.forEach { c ->
+                                ZenPillButton(
+                                    label = stringResource(c.labelRes),
+                                    selected = groceryCategory == c,
+                                    onClick = { groceryCategory = c }
+                                )
+                            }
+                        }
+                    }
+                    is LongPressItem.Routine -> {
+                        ZenTextInput(
+                            value = extraText,
+                            onValueChange = { extraText = it },
+                            placeholder = stringResource(R.string.ias_note_placeholder),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RoutineTag.entries.forEach { t ->
+                                ZenPillButton(
+                                    label = stringResource(t.labelRes),
+                                    selected = routineTag == t,
+                                    onClick = { routineTag = t }
+                                )
+                            }
+                        }
+                    }
+                    is LongPressItem.Workout -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ZenTextInput(
+                                value = extraText,
+                                onValueChange = { extraText = it.filter { c -> c.isDigit() } },
+                                placeholder = stringResource(R.string.ias_duration_placeholder),
+                                keyboardType = KeyboardType.Number,
+                                modifier = Modifier.width(120.dp)
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                WorkoutType.entries.forEach { wt ->
+                                    ZenPillButton(
+                                        label = stringResource(wt.labelRes),
+                                        selected = workoutType == wt,
+                                        onClick = { workoutType = wt }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    is LongPressItem.Bill -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ZenTextInput(
+                                value = amountText,
+                                onValueChange = { amountText = it },
+                                placeholder = stringResource(R.string.qa_amount_placeholder, appCurrency.symbol),
+                                keyboardType = KeyboardType.Decimal,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ZenTextInput(
+                                value = extraText,
+                                onValueChange = { extraText = it.filter { c -> c.isDigit() } },
+                                placeholder = stringResource(R.string.ias_day_placeholder),
+                                keyboardType = KeyboardType.Number,
+                                modifier = Modifier.width(96.dp)
+                            )
+                        }
+                    }
+                    is LongPressItem.Income -> {
                         ZenTextInput(
                             value = amountText,
                             onValueChange = { amountText = it },
-                            placeholder = "Tutar (₺)",
+                            placeholder = stringResource(R.string.qa_amount_placeholder, appCurrency.symbol),
                             keyboardType = KeyboardType.Decimal,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IncomeCategory.entries.forEach { c ->
+                                ZenPillButton(
+                                    label = stringResource(c.labelRes),
+                                    selected = incomeCategory == c,
+                                    onClick = { incomeCategory = c }
+                                )
+                            }
+                        }
+                    }
+                    is LongPressItem.Expense -> {
                         ZenTextInput(
-                            value = extraText,
-                            onValueChange = { extraText = it.filter { c -> c.isDigit() } },
-                            placeholder = "Gün",
-                            keyboardType = KeyboardType.Number,
-                            modifier = Modifier.width(96.dp)
+                            value = amountText,
+                            onValueChange = { amountText = it },
+                            placeholder = stringResource(R.string.qa_amount_placeholder, appCurrency.symbol),
+                            keyboardType = KeyboardType.Decimal,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                }
-                is LongPressItem.Income -> {
-                    ZenTextInput(
-                        value = amountText,
-                        onValueChange = { amountText = it },
-                        placeholder = "Tutar (₺)",
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IncomeCategory.entries.forEach { c ->
-                            ZenPillButton(
-                                label = c.label,
-                                selected = incomeCategory == c,
-                                onClick = { incomeCategory = c }
-                            )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ExpenseCategory.entries.forEach { c ->
+                                ZenPillButton(
+                                    label = stringResource(c.labelRes),
+                                    selected = expenseCategory == c,
+                                    onClick = { expenseCategory = c }
+                                )
+                            }
                         }
                     }
+                    else -> {}
                 }
-                is LongPressItem.Expense -> {
-                    ZenTextInput(
-                        value = amountText,
-                        onValueChange = { amountText = it },
-                        placeholder = "Tutar (₺)",
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ExpenseCategory.entries.forEach { c ->
-                            ZenPillButton(
-                                label = c.label,
-                                selected = expenseCategory == c,
-                                onClick = { expenseCategory = c }
-                            )
-                        }
-                    }
-                }
-                else -> {}
             }
 
+            HorizontalDivider(color = colors.border.copy(alpha = 0.65f))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = ::deleteItem,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(52.dp)
                         .testTag("action_sheet_delete_button"),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accentPrivate)
                 ) {
                     Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Sil")
+                    Text(stringResource(R.string.action_delete))
                 }
 
                 Button(
                     onClick = ::saveChanges,
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(50.dp)
+                        .height(52.dp)
                         .testTag("action_sheet_save_button"),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -445,7 +470,7 @@ fun ItemActionSheet(
                         contentColor = colors.pillActiveText
                     )
                 ) {
-                    Text("Kaydet", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
                 }
             }
         }

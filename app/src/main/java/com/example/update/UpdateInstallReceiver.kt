@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import com.example.R
+import com.example.data.PlannerRepository
+import com.example.util.forAppLanguage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
@@ -27,6 +30,8 @@ class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val rawMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().trim()
+        val appContext = context.applicationContext
+        val lctx = appContext.forAppLanguage(PlannerRepository(appContext).loadState().appLanguage)
 
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -40,7 +45,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     UpdateInstallBus.emit(InstallEvent.NeedsConfirmation(confirmIntent))
                 } else {
                     UpdateInstallBus.emit(
-                        InstallEvent.Failed(status, "Sistem kurulum onay ekranı açılamadı.")
+                        InstallEvent.Failed(status, lctx.getString(R.string.upd_recv_confirm_failed))
                     )
                 }
             }
@@ -53,7 +58,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "İmza veya paket çakışması: Telefonunuzdaki mevcut uygulama farklı bir anahtarla imzalanmış. Ayarlar > Yedek Paylaş ile verinizi yedekleyip mevcut uygulamayı kaldırdıktan sonra yeni sürümü kurabilirsiniz."
+                        lctx.getString(R.string.upd_recv_conflict)
                     )
                 )
             }
@@ -62,7 +67,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "Kurulum cihaz güvenliği (Play Protect veya Samsung Otomatik Engelleyici) tarafından engellendi. Ayarlar > Güvenlik ve gizlilik bölümünden kontrol edin."
+                        lctx.getString(R.string.upd_recv_blocked)
                     )
                 )
             }
@@ -71,7 +76,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "Kurulum iptal edildi veya güvenlik taraması sonrası onaylanmadı."
+                        lctx.getString(R.string.upd_recv_aborted)
                     )
                 )
             }
@@ -80,7 +85,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "Kurulum için cihazda yeterli depolama alanı yok."
+                        lctx.getString(R.string.upd_recv_storage)
                     )
                 )
             }
@@ -89,7 +94,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "Bu APK paketi cihazınız veya Android sürümünüzle uyumlu değil."
+                        lctx.getString(R.string.upd_recv_incompatible)
                     )
                 )
             }
@@ -98,7 +103,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "İndirilen APK dosyası geçersiz veya eksik. Lütfen tekrar indirin."
+                        lctx.getString(R.string.upd_recv_invalid_apk)
                     )
                 )
             }
@@ -108,7 +113,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateInstallBus.emit(
                     InstallEvent.Failed(
                         status,
-                        "Kurulum tamamlanamadı$suffix."
+                        lctx.getString(R.string.upd_recv_failed_generic, suffix)
                     )
                 )
             }

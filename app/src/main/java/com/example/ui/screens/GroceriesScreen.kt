@@ -12,9 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.GroceryCategory
 import com.example.model.GroceryItem
 import com.example.model.GroceryListId
@@ -38,6 +40,7 @@ fun GroceriesScreen(
     val pending = items.filter { !it.done }
     val completed = items.filter { it.done }
     val pct = if (items.isEmpty()) 0 else (completed.size * 100) / items.size
+    val deletedItemMsg = stringResource(R.string.groc_undo_item)
 
     LazyColumn(
         modifier = Modifier
@@ -54,16 +57,20 @@ fun GroceriesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("SEPET DURUMU", style = MaterialTheme.typography.labelSmall, color = colors.inkMuted)
                         Text(
-                            text = "${completed.size} / ${items.size} alındı",
+                            text = stringResource(R.string.groc_eyebrow),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted
+                        )
+                        Text(
+                            text = stringResource(R.string.groc_done_summary, completed.size, items.size),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.inkPrimary
                         )
                     }
                     Surface(shape = CircleShape, color = colors.pastelSage) {
                         Text(
-                            text = "%$pct",
+                            text = stringResource(R.string.today_pct_badge, pct),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.accentWork,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -76,7 +83,7 @@ fun GroceriesScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GroceryListId.entries.forEach { listId ->
                         ZenPillButton(
-                            label = listId.label,
+                            label = stringResource(listId.labelRes),
                             selected = activeList == listId,
                             onClick = { onSelectList(listId) },
                             activeColor = colors.accentWork,
@@ -90,7 +97,7 @@ fun GroceriesScreen(
         item(key = "groceries_pending") {
             ZenCard(accentGlow = colors.accentWork) {
                 SectionHeaderRow(
-                    title = "Alınacaklar",
+                    title = stringResource(R.string.groc_pending_title),
                     badgeText = "${pending.size}",
                     accent = colors.accentWork,
                     softAccent = colors.pastelSage
@@ -99,10 +106,10 @@ fun GroceriesScreen(
                 if (pending.isEmpty()) {
                     ZenEmptyState(
                         icon = Icons.Outlined.ShoppingBag,
-                        title = "Alınacak ürün kalmadı",
-                        subtitle = "+ butonundan listeye ürün ekleyebilirsin",
+                        title = stringResource(R.string.groc_empty_title),
+                        subtitle = stringResource(R.string.groc_empty_sub),
                         accentColor = colors.accentWork,
-                        actionLabel = "Ürün Ekle",
+                        actionLabel = stringResource(R.string.groc_add_cta),
                         onAction = onQuickAdd
                     )
                 } else {
@@ -113,7 +120,7 @@ fun GroceriesScreen(
                                 onToggle = { viewModel.toggleGrocery(item.id) },
                                 onDelete = {
                                     viewModel.deleteGrocery(item.id)
-                                    onDeletedWithUndo("Ürün silindi")
+                                    onDeletedWithUndo(deletedItemMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.Grocery(item)) }
                             )
@@ -127,7 +134,7 @@ fun GroceriesScreen(
             item(key = "groceries_done") {
                 ZenCard {
                     SectionHeaderRow(
-                        title = "Sepettekiler",
+                        title = stringResource(R.string.groc_done_title),
                         badgeText = "${completed.size}",
                         accent = colors.inkMuted,
                         softAccent = colors.subtle
@@ -140,7 +147,7 @@ fun GroceriesScreen(
                                 onToggle = { viewModel.toggleGrocery(item.id) },
                                 onDelete = {
                                     viewModel.deleteGrocery(item.id)
-                                    onDeletedWithUndo("Ürün silindi")
+                                    onDeletedWithUndo(deletedItemMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.Grocery(item)) }
                             )
@@ -194,7 +201,7 @@ private fun SwipeableGroceryRow(
             )
             Surface(shape = CircleShape, color = badgeColor.copy(alpha = 0.14f)) {
                 Text(
-                    text = item.category.label,
+                    text = stringResource(item.category.labelRes),
                     style = MaterialTheme.typography.labelSmall,
                     color = badgeColor,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)

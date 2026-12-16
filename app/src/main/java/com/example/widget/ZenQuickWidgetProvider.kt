@@ -18,6 +18,9 @@ import com.example.model.TaskCategory
 import com.example.notifications.ReminderSyncBus
 import com.example.notifications.ReminderSyncEvent
 import com.example.util.DateUtils
+import com.example.util.forAppLanguage
+import com.example.util.resolveLocale
+import com.example.util.systemPreferredLocale
 import kotlin.math.roundToInt
 
 class ZenQuickWidgetProvider : AppWidgetProvider() {
@@ -56,7 +59,12 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
         )
         repo.saveState(updatedState)
         refreshAllWidgets(context, updatedState)
-        ReminderSyncBus.emit(ReminderSyncEvent("Su $nextGlasses/${updatedState.waterGoal} bardak olarak güncellendi"))
+        val lctx = context.forAppLanguage(updatedState.appLanguage)
+        ReminderSyncBus.emit(
+            ReminderSyncEvent(
+                lctx.getString(R.string.widget_water_updated_toast, nextGlasses, updatedState.waterGoal)
+            )
+        )
     }
 
     companion object {
@@ -114,9 +122,11 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
         }
 
         private fun buildRemoteViews(context: Context, state: PlannerState): RemoteViews {
+            val lctx = context.forAppLanguage(state.appLanguage)
+            val effectiveLocale = state.appLanguage.resolveLocale(systemPreferredLocale(context))
             val views = RemoteViews(context.packageName, R.layout.widget_zen_quick)
             val todayIso = DateUtils.getTodayIso()
-            val weekDays = DateUtils.getWeekDays(todayIso)
+            val weekDays = DateUtils.getWeekDays(todayIso, effectiveLocale)
             val dayLog = state.dayLogs[todayIso] ?: DayLog()
 
             val todayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
@@ -124,16 +134,20 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
             val totalTasks = todayTasks.size
             val dailyPct = computeTodayDailyPct(state, todayIso, weekDays, dayLog)
 
-            val dateLabel = DateUtils.formatTurkishLongDate(todayIso)
+            val dateLabel = DateUtils.formatLongDate(todayIso, effectiveLocale)
             val summaryText = when {
-                totalTasks > 0 -> "$doneTasks/$totalTasks görev • %$dailyPct denge"
-                dailyPct > 0 -> "%$dailyPct günlük denge"
-                else -> "Güne başlamak için hızlı ekle"
+                totalTasks > 0 -> lctx.getString(R.string.widget_summary_with_tasks, doneTasks, totalTasks, dailyPct)
+                dailyPct > 0 -> lctx.getString(R.string.widget_summary_balance, dailyPct)
+                else -> lctx.getString(R.string.widget_default_summary)
             }
 
             views.setTextViewText(R.id.widget_date_text, dateLabel)
             views.setTextViewText(R.id.widget_summary_text, summaryText)
             views.setTextViewText(R.id.widget_water_text, "${dayLog.waterGlasses}/${state.waterGoal}")
+            views.setTextViewText(R.id.widget_tile_task_label, lctx.getString(R.string.widget_tile_task))
+            views.setTextViewText(R.id.widget_tile_expense_label, lctx.getString(R.string.widget_tile_expense))
+            views.setTextViewText(R.id.widget_tile_note_label, lctx.getString(R.string.widget_tile_note))
+            views.setTextViewText(R.id.widget_tile_habit_label, lctx.getString(R.string.widget_tile_habit))
 
             // Header opens Today screen cleanly
             views.setOnClickPendingIntent(

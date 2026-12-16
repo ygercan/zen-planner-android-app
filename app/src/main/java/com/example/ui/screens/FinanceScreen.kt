@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,18 +20,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.ExpenseCategory
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.util.LocalAppCurrency
+import com.example.util.LocalAppLocale
 import com.example.viewmodel.PlannerUiState
 import com.example.viewmodel.PlannerViewModel
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -43,10 +50,16 @@ fun FinanceScreen(
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val appLocale = LocalAppLocale.current
+    val appCurrency = LocalAppCurrency.current
     val haptic = LocalHapticFeedback.current
     val planner = uiState.planner
 
-    var showTargetsDialog by remember { mutableStateOf(false) }
+    var showTargetsEditor by remember { mutableStateOf(false) }
+
+    val deletedBillMsg = stringResource(R.string.fin_undo_bill)
+    val deletedExpenseMsg = stringResource(R.string.fin_undo_expense)
+    val deletedIncomeMsg = stringResource(R.string.fin_undo_income)
 
     fun shiftMonth(delta: Int) {
         val parts = selectedMonthKey.split("-")
@@ -56,7 +69,7 @@ fun FinanceScreen(
             set(y, m, 1)
             add(Calendar.MONTH, delta)
         }
-        onChangeMonthKey(String.format("%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1))
+        onChangeMonthKey(String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1))
     }
 
     val monthExpenses = planner.expenses.filter { it.date.startsWith(selectedMonthKey) }
@@ -80,7 +93,7 @@ fun FinanceScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Swipeable Monthly Finance Hero
+        // Swipeable Monthly Finance Hero with Inline Goals Editor
         item(key = "finance_hero") {
             SwipeDateContainer(
                 targetState = selectedMonthKey,
@@ -101,16 +114,20 @@ fun FinanceScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             shiftMonth(-1)
                         }) {
-                            Icon(Icons.Filled.ChevronLeft, "Önceki ay", tint = colors.inkPrimary)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronLeft,
+                                contentDescription = stringResource(R.string.cal_prev_month),
+                                tint = colors.inkPrimary
+                            )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = DateUtils.formatMonthYearTitle(y, m),
+                                text = DateUtils.formatMonthYearTitle(y, m, appLocale),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.inkPrimary
                             )
                             Text(
-                                text = "← Ay değiştirmek için kaydır →",
+                                text = stringResource(R.string.cal_swipe_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkMuted
                             )
@@ -119,7 +136,11 @@ fun FinanceScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             shiftMonth(1)
                         }) {
-                            Icon(Icons.Filled.ChevronRight, "Sonraki ay", tint = colors.inkPrimary)
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = stringResource(R.string.cal_next_month),
+                                tint = colors.inkPrimary
+                            )
                         }
                     }
 
@@ -130,15 +151,15 @@ fun FinanceScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         FinanceMetricTile(
-                            label = "Gelir",
-                            value = CurrencyUtils.formatTRY(effectiveIncome),
+                            label = stringResource(R.string.today_income_label),
+                            value = CurrencyUtils.format(effectiveIncome, appCurrency, appLocale),
                             accent = colors.accentWork,
                             pastelBg = colors.pastelSage,
                             modifier = Modifier.weight(1f)
                         )
                         FinanceMetricTile(
-                            label = "Gider",
-                            value = CurrencyUtils.formatTRY(totalExp),
+                            label = stringResource(R.string.today_expense_label),
+                            value = CurrencyUtils.format(totalExp, appCurrency, appLocale),
                             accent = colors.accentPrivate,
                             pastelBg = colors.pastelPeach,
                             modifier = Modifier.weight(1f)
@@ -153,17 +174,23 @@ fun FinanceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Net Kalan", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
                             Text(
-                                text = CurrencyUtils.formatTRY(netBalance),
+                                text = stringResource(R.string.fin_net_balance),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
+                            Text(
+                                text = CurrencyUtils.format(netBalance, appCurrency, appLocale),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (netBalance >= 0) colors.accentWork else colors.accentPrivate
                             )
                         }
                         ZenPillButton(
-                            label = "Bütçe Hedefi",
-                            selected = false,
-                            onClick = { showTargetsDialog = true }
+                            label = stringResource(R.string.fin_budget_target_btn),
+                            selected = showTargetsEditor,
+                            onClick = { showTargetsEditor = !showTargetsEditor },
+                            activeColor = colors.accentFinance,
+                            activeTextColor = Color.White
                         )
                     }
 
@@ -173,12 +200,15 @@ fun FinanceScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Aylık Bütçe (${CurrencyUtils.formatTRY(planner.monthlyBudget)})",
+                            text = stringResource(
+                                R.string.fin_monthly_budget,
+                                CurrencyUtils.format(planner.monthlyBudget, appCurrency, appLocale)
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkMuted
                         )
                         Text(
-                            text = "%$budgetPct",
+                            text = stringResource(R.string.today_pct_badge, budgetPct),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (budgetPct > 85) colors.accentPrivate else colors.accentFinance
                         )
@@ -188,6 +218,77 @@ fun FinanceScreen(
                         percentage = budgetPct,
                         accentColor = if (budgetPct > 85) colors.accentPrivate else colors.accentFinance
                     )
+
+                    // Inline Expandable Budget & Income Goals Editor (zero modal dialog)
+                    AnimatedVisibility(visible = showTargetsEditor) {
+                        var budgetText by remember(planner.monthlyBudget, appLocale) {
+                            mutableStateOf(CurrencyUtils.formatInput(planner.monthlyBudget, appLocale))
+                        }
+                        var incomeText by remember(planner.monthlyIncome, appLocale) {
+                            mutableStateOf(CurrencyUtils.formatInput(planner.monthlyIncome, appLocale))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            HorizontalDivider(color = colors.border.copy(alpha = 0.65f))
+                            Text(
+                                text = stringResource(R.string.fin_targets_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.inkPrimary
+                            )
+                            ZenTextInput(
+                                value = incomeText,
+                                onValueChange = { incomeText = it },
+                                placeholder = stringResource(R.string.fin_targets_income_hint, appCurrency.symbol),
+                                keyboardType = KeyboardType.Decimal,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            ZenTextInput(
+                                value = budgetText,
+                                onValueChange = { budgetText = it },
+                                placeholder = stringResource(R.string.fin_targets_budget_hint, appCurrency.symbol),
+                                keyboardType = KeyboardType.Decimal,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showTargetsEditor = false },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, colors.border)
+                                ) {
+                                    Text(stringResource(R.string.action_cancel), color = colors.inkMuted)
+                                }
+                                Button(
+                                    onClick = {
+                                        viewModel.setFinanceTargets(
+                                            monthlyBudget = CurrencyUtils.parseInput(budgetText, appLocale) ?: planner.monthlyBudget,
+                                            monthlyIncome = CurrencyUtils.parseInput(incomeText, appLocale) ?: planner.monthlyIncome
+                                        )
+                                        showTargetsEditor = false
+                                    },
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .height(46.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accentFinance,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -197,8 +298,8 @@ fun FinanceScreen(
             item(key = "finance_categories") {
                 ZenCard(accentGlow = colors.accentFinance) {
                     SectionHeaderRow(
-                        title = "Kategori Dağılımı",
-                        badgeText = CurrencyUtils.formatTRY(totalExp),
+                        title = stringResource(R.string.fin_categories_title),
+                        badgeText = CurrencyUtils.format(totalExp, appCurrency, appLocale),
                         accent = colors.accentFinance,
                         softAccent = colors.pastelSage
                     )
@@ -213,9 +314,17 @@ fun FinanceScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(cat.label, style = MaterialTheme.typography.bodySmall, color = colors.inkPrimary)
                                         Text(
-                                            "${CurrencyUtils.formatTRY(sum)} (%$share)",
+                                            text = stringResource(cat.labelRes),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkPrimary
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.fin_category_share,
+                                                CurrencyUtils.format(sum, appCurrency, appLocale),
+                                                share
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = colors.inkMuted
                                         )
@@ -233,7 +342,7 @@ fun FinanceScreen(
         item(key = "finance_bills") {
             ZenCard(accentGlow = colors.accentFitness) {
                 SectionHeaderRow(
-                    title = "Sabit Faturalar",
+                    title = stringResource(R.string.fin_bills_title),
                     badgeText = "${planner.bills.count { it.paid }}/${planner.bills.size}",
                     accent = colors.accentFitness,
                     softAccent = colors.pastelAmber
@@ -242,8 +351,8 @@ fun FinanceScreen(
                 if (planner.bills.isEmpty()) {
                     ZenEmptyState(
                         icon = Icons.Outlined.ReceiptLong,
-                        title = "Kayıtlı fatura yok",
-                        subtitle = "+ butonundan aylık sabit faturalarını ekle",
+                        title = stringResource(R.string.fin_bills_empty_title),
+                        subtitle = stringResource(R.string.fin_bills_empty_sub),
                         accentColor = colors.accentFitness
                     )
                 } else {
@@ -256,7 +365,7 @@ fun FinanceScreen(
                                 onSwipeComplete = { viewModel.toggleBill(bill.id) },
                                 onSwipeDelete = {
                                     viewModel.deleteBill(bill.id)
-                                    onDeletedWithUndo("Fatura silindi")
+                                    onDeletedWithUndo(deletedBillMsg)
                                 },
                                 onClick = { viewModel.toggleBill(bill.id) },
                                 onLongClick = { onLongPress(LongPressItem.Bill(bill)) }
@@ -284,13 +393,13 @@ fun FinanceScreen(
                                             color = if (bill.paid) colors.inkMuted else colors.inkPrimary
                                         )
                                         Text(
-                                            text = "Her ayın ${bill.dueDay}. günü",
+                                            text = stringResource(R.string.fin_bill_due_day, bill.dueDay),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkMuted
                                         )
                                     }
                                     Text(
-                                        text = CurrencyUtils.formatTRY(bill.amount),
+                                        text = CurrencyUtils.format(bill.amount, appCurrency, appLocale),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = if (bill.paid) colors.inkMuted else colors.inkPrimary
                                     )
@@ -306,7 +415,7 @@ fun FinanceScreen(
         item(key = "finance_expenses") {
             ZenCard(accentGlow = colors.accentPrivate) {
                 SectionHeaderRow(
-                    title = "Harcamalar",
+                    title = stringResource(R.string.fin_expenses_title),
                     badgeText = "${monthExpenses.size}",
                     accent = colors.accentPrivate,
                     softAccent = colors.pastelPeach
@@ -315,10 +424,10 @@ fun FinanceScreen(
                 if (monthExpenses.isEmpty()) {
                     ZenEmptyState(
                         icon = Icons.Outlined.AccountBalanceWallet,
-                        title = "Bu ay harcama kaydı yok",
-                        subtitle = "+ butonundan gelir, gider veya fatura ekle",
+                        title = stringResource(R.string.fin_expenses_empty_title),
+                        subtitle = stringResource(R.string.fin_expenses_empty_sub),
                         accentColor = colors.accentPrivate,
-                        actionLabel = "Kayıt Ekle",
+                        actionLabel = stringResource(R.string.fin_add_entry_cta),
                         onAction = onQuickAdd
                     )
                 } else {
@@ -328,7 +437,7 @@ fun FinanceScreen(
                                 itemKey = "exp_${ex.id}",
                                 onSwipeDelete = {
                                     viewModel.deleteExpense(ex.id)
-                                    onDeletedWithUndo("Harcama silindi")
+                                    onDeletedWithUndo(deletedExpenseMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.Expense(ex)) }
                             ) {
@@ -343,13 +452,13 @@ fun FinanceScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(ex.title, style = MaterialTheme.typography.bodyMedium, color = colors.inkPrimary)
                                         Text(
-                                            "${ex.category.label} • ${ex.date}",
+                                            text = "${stringResource(ex.category.labelRes)} • ${ex.date}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkMuted
                                         )
                                     }
                                     Text(
-                                        text = "-${CurrencyUtils.formatTRY(ex.amount)}",
+                                        text = "-${CurrencyUtils.format(ex.amount, appCurrency, appLocale)}",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = colors.accentPrivate
                                     )
@@ -366,7 +475,7 @@ fun FinanceScreen(
             item(key = "finance_incomes") {
                 ZenCard(accentGlow = colors.accentWork) {
                     SectionHeaderRow(
-                        title = "Gelirler",
+                        title = stringResource(R.string.fin_incomes_title),
                         badgeText = "${monthIncomes.size}",
                         accent = colors.accentWork,
                         softAccent = colors.pastelSage
@@ -378,7 +487,7 @@ fun FinanceScreen(
                                 itemKey = "inc_${inc.id}",
                                 onSwipeDelete = {
                                     viewModel.deleteIncome(inc.id)
-                                    onDeletedWithUndo("Gelir silindi")
+                                    onDeletedWithUndo(deletedIncomeMsg)
                                 },
                                 onLongClick = { onLongPress(LongPressItem.Income(inc)) }
                             ) {
@@ -393,13 +502,13 @@ fun FinanceScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(inc.title, style = MaterialTheme.typography.bodyMedium, color = colors.inkPrimary)
                                         Text(
-                                            "${inc.category.label} • ${inc.date}",
+                                            text = "${stringResource(inc.category.labelRes)} • ${inc.date}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkMuted
                                         )
                                     }
                                     Text(
-                                        text = "+${CurrencyUtils.formatTRY(inc.amount)}",
+                                        text = "+${CurrencyUtils.format(inc.amount, appCurrency, appLocale)}",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = colors.accentWork
                                     )
@@ -410,54 +519,6 @@ fun FinanceScreen(
                 }
             }
         }
-    }
-
-    if (showTargetsDialog) {
-        var budgetText by remember(planner.monthlyBudget) { mutableStateOf(planner.monthlyBudget.toInt().toString()) }
-        var incomeText by remember(planner.monthlyIncome) { mutableStateOf(planner.monthlyIncome.toInt().toString()) }
-        AlertDialog(
-            onDismissRequest = { showTargetsDialog = false },
-            containerColor = colors.sheetSurface,
-            shape = RoundedCornerShape(26.dp),
-            title = { Text("Aylık Finans Hedefleri", color = colors.inkPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ZenTextInput(
-                        value = incomeText,
-                        onValueChange = { incomeText = it.filter { c -> c.isDigit() } },
-                        placeholder = "Tahmini Aylık Gelir (₺)",
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    ZenTextInput(
-                        value = budgetText,
-                        onValueChange = { budgetText = it.filter { c -> c.isDigit() } },
-                        placeholder = "Aylık Harcama Bütçesi (₺)",
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.setFinanceTargets(
-                            monthlyBudget = budgetText.toDoubleOrNull() ?: planner.monthlyBudget,
-                            monthlyIncome = incomeText.toDoubleOrNull() ?: planner.monthlyIncome
-                        )
-                        showTargetsDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFinance, contentColor = Color.White)
-                ) {
-                    Text("Kaydet")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTargetsDialog = false }) {
-                    Text("Vazgeç", color = colors.inkMuted)
-                }
-            }
-        )
     }
 }
 

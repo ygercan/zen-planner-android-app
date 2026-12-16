@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,23 +23,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.TabId
 import com.example.ui.theme.ZenColors
 import com.example.ui.theme.ZenTheme
 import com.example.ui.theme.moduleMoodPalette
 import com.example.util.DateUtils
+import com.example.util.LocalAppLocale
+import java.util.Locale
 
-enum class NavHub(val label: String, val tabs: List<TabId>) {
-    TODAY("Bugün", listOf(TabId.TODAY)),
-    PLAN("Plan", listOf(TabId.WORK, TabId.CALENDAR)),
-    RHYTHM("Ritim", listOf(TabId.HABITS, TabId.FITNESS, TabId.SELFCARE)),
-    VAULT("Kasa", listOf(TabId.GROCERIES, TabId.NOTES, TabId.FINANCE));
+enum class NavHub(@StringRes val labelRes: Int, val tabs: List<TabId>) {
+    TODAY(R.string.nav_hub_today, listOf(TabId.TODAY)),
+    PLAN(R.string.nav_hub_plan, listOf(TabId.WORK, TabId.CALENDAR)),
+    RHYTHM(R.string.nav_hub_rhythm, listOf(TabId.HABITS, TabId.FITNESS, TabId.SELFCARE)),
+    VAULT(R.string.nav_hub_vault, listOf(TabId.GROCERIES, TabId.NOTES, TabId.FINANCE));
 
     companion object {
         fun forTab(tab: TabId): NavHub = entries.firstOrNull { tab in it.tabs } ?: TODAY
@@ -46,7 +53,7 @@ enum class NavHub(val label: String, val tabs: List<TabId>) {
 
 fun tabIcon(tab: TabId): ImageVector = when (tab) {
     TabId.TODAY -> Icons.Filled.WbSunny
-    TabId.WORK -> Icons.Filled.WorkOutline
+    TabId.WORK -> Icons.Filled.TaskAlt
     TabId.CALENDAR -> Icons.Filled.CalendarMonth
     TabId.FINANCE -> Icons.Filled.AccountBalanceWallet
     TabId.GROCERIES -> Icons.Filled.ShoppingBag
@@ -77,32 +84,40 @@ fun hubPastelTint(hub: NavHub, colors: ZenColors): Color = when (hub) {
     NavHub.VAULT -> colors.pastelSky
 }
 
-fun hubShortTabLabel(tab: TabId): String = when (tab) {
-    TabId.TODAY -> "Bugün"
-    TabId.WORK -> "İş"
-    TabId.CALENDAR -> "Takvim"
-    TabId.HABITS -> "Alışkanlık"
-    TabId.FITNESS -> "Spor"
-    TabId.SELFCARE -> "Bakım"
-    TabId.GROCERIES -> "Alışveriş"
-    TabId.NOTES -> "Notlar"
-    TabId.FINANCE -> "Finans"
-}
+@Composable
+fun hubShortTabLabel(tab: TabId): String = stringResource(
+    when (tab) {
+        TabId.TODAY -> R.string.tab_short_today
+        TabId.WORK -> R.string.tab_short_tasks
+        TabId.CALENDAR -> R.string.tab_short_calendar
+        TabId.HABITS -> R.string.tab_short_habits
+        TabId.FITNESS -> R.string.tab_short_fitness
+        TabId.SELFCARE -> R.string.tab_short_selfcare
+        TabId.GROCERIES -> R.string.tab_short_groceries
+        TabId.NOTES -> R.string.tab_short_notes
+        TabId.FINANCE -> R.string.tab_short_finance
+    }
+)
 
 fun tabAccent(tab: TabId, colors: ZenColors): Color = moduleMoodPalette(tab, colors).accent
 
 fun tabPastelTint(tab: TabId, colors: ZenColors): Color = moduleMoodPalette(tab, colors).softAccent
 
-fun tabSubtitle(tab: TabId, selectedDateIso: String): String = when (tab) {
-    TabId.TODAY -> DateUtils.formatTurkishLongDate(selectedDateIso)
-    TabId.WORK -> "Görevler ve odak akışı"
-    TabId.CALENDAR -> "Aylık takvim ve etkinlikler"
-    TabId.FINANCE -> "Bütçe, faturalar ve akış"
-    TabId.GROCERIES -> "Market ve ev ihtiyaçları"
-    TabId.SELFCARE -> "Sabah ve akşam ritüelleri"
-    TabId.FITNESS -> "Haftalık antrenman ve tempo"
-    TabId.HABITS -> "7 günlük ritim takibi"
-    TabId.NOTES -> "Serbest sayfalar ve fikirler"
+fun tabSubtitle(
+    context: Context,
+    tab: TabId,
+    selectedDateIso: String,
+    locale: Locale
+): String = when (tab) {
+    TabId.TODAY -> DateUtils.formatLongDate(selectedDateIso, locale)
+    TabId.WORK -> context.getString(R.string.subtitle_tasks)
+    TabId.CALENDAR -> context.getString(R.string.subtitle_calendar)
+    TabId.FINANCE -> context.getString(R.string.subtitle_finance)
+    TabId.GROCERIES -> context.getString(R.string.subtitle_groceries)
+    TabId.SELFCARE -> context.getString(R.string.subtitle_selfcare)
+    TabId.FITNESS -> context.getString(R.string.subtitle_fitness)
+    TabId.HABITS -> context.getString(R.string.subtitle_habits)
+    TabId.NOTES -> context.getString(R.string.subtitle_notes)
 }
 
 @Composable
@@ -115,6 +130,8 @@ fun MobileTopBar(
     onOpenSettings: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val context = LocalContext.current
+    val appLocale = LocalAppLocale.current
     val haptic = LocalHapticFeedback.current
     val accent = tabAccent(activeTab, colors)
 
@@ -162,7 +179,7 @@ fun MobileTopBar(
                     text = if (activeHub == NavHub.TODAY) {
                         greetingForMinute(currentMinuteOfDay())
                     } else {
-                        activeHub.label
+                        stringResource(activeHub.labelRes)
                     },
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.inkPrimary,
@@ -170,7 +187,7 @@ fun MobileTopBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = tabSubtitle(activeTab, selectedDateIso),
+                    text = tabSubtitle(context, activeTab, selectedDateIso, appLocale),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                     maxLines = 1,
@@ -186,7 +203,7 @@ fun MobileTopBar(
             Box(contentAlignment = Alignment.TopEnd) {
                 FrostedIconButton(
                     icon = if (remindersEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
-                    contentDescription = "Hatırlatıcılar ve bildirimler",
+                    contentDescription = stringResource(R.string.cd_reminders),
                     tint = if (remindersEnabled) accent else colors.inkMuted,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -207,7 +224,7 @@ fun MobileTopBar(
 
             FrostedIconButton(
                 icon = Icons.Outlined.Settings,
-                contentDescription = "Ayarlar sayfasını aç",
+                contentDescription = stringResource(R.string.cd_settings),
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onOpenSettings()
@@ -362,7 +379,7 @@ fun FloatingFrostedBottomBar(
     fun RowScope.renderHubItem(hub: NavHub) {
         val selected = activeHub == hub
         DockNavItem(
-            label = hub.label,
+            label = stringResource(hub.labelRes),
             icon = hubIcon(hub),
             selected = selected,
             accentColor = hubAccent(hub, colors),
@@ -458,7 +475,7 @@ private fun DockQuickAddButton(
     ) {
         Icon(
             imageVector = if (activeTab == TabId.NOTES) Icons.Filled.EditNote else Icons.Filled.Add,
-            contentDescription = "Hızlı ekle",
+            contentDescription = stringResource(R.string.cd_quick_add),
             tint = Color.White,
             modifier = Modifier.size(24.dp)
         )
