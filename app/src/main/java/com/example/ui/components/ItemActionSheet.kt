@@ -107,6 +107,7 @@ fun ItemActionSheet(
             when (item) {
                 is LongPressItem.TaskItem -> item.task.reminderTime
                 is LongPressItem.Habit -> item.habit.reminderTime
+                is LongPressItem.EventItem -> item.event.reminderTime
                 else -> null
             }
         )
@@ -157,7 +158,14 @@ fun ItemActionSheet(
             )
             is LongPressItem.ScheduleItem -> viewModel.updateSchedule(item.block.id, extraText.ifBlank { item.block.time }, primaryText)
             is LongPressItem.TrackerItem -> viewModel.updateTrackerCheck(item.tracker.id, primaryText)
-            is LongPressItem.EventItem -> viewModel.updateEvent(item.event.id, primaryText, eventCategory, item.event.date)
+            is LongPressItem.EventItem -> viewModel.updateEvent(
+                id = item.event.id,
+                title = primaryText,
+                category = eventCategory,
+                date = item.event.date,
+                reminderTime = reminderTime,
+                clearReminder = reminderTime == null
+            )
             is LongPressItem.Grocery -> viewModel.updateGrocery(item.item.id, primaryText, groceryCategory)
             is LongPressItem.Routine -> viewModel.updateRoutineStep(item.step.id, primaryText, routineTag, extraText.ifBlank { null })
             is LongPressItem.Workout -> viewModel.updateWorkout(item.entry.id, primaryText, workoutType, extraText.toIntOrNull() ?: item.entry.durationMin)
@@ -318,6 +326,11 @@ fun ItemActionSheet(
                                 )
                             }
                         }
+                        ReminderTimePickerRow(
+                            selectedTime = reminderTime,
+                            accentColor = colors.accentWater,
+                            onSelectTime = { reminderTime = it }
+                        )
                     }
                     is LongPressItem.Grocery -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

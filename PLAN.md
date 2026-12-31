@@ -111,8 +111,20 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 
 ---
 
+### Faz 3.5 — Çekirdek Odak, Yüzdeye Duyarlı İnteraktif Hero & Takvim/Hatırlatma Güçlendirmesi
+**Hedef:** Günlük kullanım alışkanlığını çekirdek 4 modüle odaklayıp gökyüzü animasyonunu iptal ederek yüzdeye duyarlı interaktif hero ve zaman ayarlı takvim etkinliklerini devreye almak.
+
+- [x] **Yüzdeye Duyarlı Yeni Hero (`DayProgressHero.kt`):** `DayArcCanvas.kt` kaldırıldı; sekme değişiminde sıfırdan oynamayan, yalnızca tamamlanma yüzdesi (`%0 → %100`) değiştikçe rengi/ışığı/katman doluluğu canlanan, çekirdek modül sayaçlarına dokunulabilir erişim veren ve sıradaki hatırlatmayı gösteren yeni hero kartı eklendi.
+- [x] **Varsayılan Çekirdek 4 Modül (`SeedData.kt`, `PlannerRepository.kt`, `SettingsScreen.kt`):** İlk kurulumda ve tek seferlik veri kayıpsız geçişte (`coreModulesMigrated`) yalnızca **Bugün, Görevler, Takvim, Alışkanlıklar** açık gelir *(alt bar otomatik 3 sade sekmeye iner)*; diğer 5 modül (`Spor, Bakım, Market, Notlar, Finans`) Ayarlar → Modüller'deki **Çekirdek Mod (4) / Tüm Modüller** geçişiyle geri açılabilir.
+- [x] **Doğru Günlük Yüzde Hesabı (`PlannerViewModel.kt`, `ZenQuickWidgetProvider.kt`):** `dailyPct` yalnızca açık ve verisi olan modüllerden hesaplanır; widget yüzde hesabı uygulama ile eşitlendi ve 24 saat içindeki sıradaki hatırlatmayı özet satırında gösterir.
+- [x] **Zaman Ayarlı Takvim Etkinlikleri (`PlannerModels.kt`, `ReminderNotificationHelper.kt`, `ReminderReceiver.kt`, `CalendarScreen.kt`, `QuickAddSheet.kt`, `ItemActionSheet.kt`, `RemindersSheet.kt`, `TodayScreen.kt`):** Etkinliklere isteğe bağlı `reminderTime` eklendi; gelecek tarih/saatli etkinlikler gerçek alarm planlar (*15 dk erteleme + uygulamayı açma*), `CalendarScreen` ve `TodayScreen` odak kartında görünür, dokunarak düzenlenebilir.
+- [x] **Ayarlar & Kaynak Temizliği:** Kullanılmayan gün doğumu/batımı ayarları ve `arc_*` string'leri temizlendi; `settings_goal_fitness` ve `settings_finance_today_*` ilgili modül kapalıyken gizlenir.
+- [x] **Doğrulama:** EN/TR XML anahtar & yer tutucu uyumu, `R.string`/`@string` çözümlemesi, Compose kapsam/import/parantez dengesi, sıfır `DayArcCanvas`/`AlertDialog` taraması ve 4/4 `ModalBottomSheet` kontrolü statik Python denetimiyle doğrulandı *(not: çevrimdışı VM nedeniyle yerel `./gradlew lintDebug` çalıştırılamadığı için derleme/APK kontrolü PR #6 sonrası GitHub Actions CI üzerinde doğrulanacak)*.
+
+---
+
 ### Faz 4 — Google Play Teknik Uyumluluk, Paket Adı & Flavor Altyapısı (`sideload` vs `play`)
-**Hedef:** Kendi telefonundaki tek tıkla GitHub APK güncelleyici iş akışını `sideload` flavor'ında korurken, Google Play politikalarına %100 uyumlu ve temiz imzalı `playRelease` `.aab` üretmek.
+**Hedef:** Marka ve kesin paket adı netleştiğinde, telefonundaki tek tıkla GitHub APK güncelleyici iş akışını `sideload` flavor'ında korurken Google Play politikalarına %100 uyumlu ve temiz imzalı `playRelease` `.aab` üretmek. *(Not: Paket adı / `applicationId` ürün günlük kullanımda içine sinip isim kesinleşene kadar kilitlenmeyecek.)*
 
 - [ ] `app/build.gradle.kts` içinde `namespace` ve `applicationId` değerlerini kesinleşen marka paket adına (`com.ygercan.<marka>`) güncelle; Kotlin paket yapısını düzenle.
 - [ ] `flavorDimensions += "distribution"` altında iki product flavor tanımla:
@@ -126,15 +138,15 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 
 ---
 
-### Faz 5 — Google Play Billing v7 (Tek Seferlik Solis Pro Kilidi)
-**Hedef:** Güvenilir, offline önbellekli ve Play politikalarına %100 uyumlu tek seferlik satın alma akışı kurmak.
+### Faz 5 — Google Play Billing v7 (Tek Seferlik Pro Kilidi — Çekirdekte Derinlik)
+**Hedef:** Temel Takvim/Görev/Hatırlatma/Alışkanlık deneyimini ücretsiz bırakıp gelişmiş çekirdek derinlik ve isteğe bağlı modüllerde güvenilir, offline önbellekli tek seferlik satın alma akışı kurmak.
 
 - [ ] `gradle/libs.versions.toml` ve `app/build.gradle.kts` içine `com.android.billingclient:billing-ktx` (v7.x) bağımlılığını ekle.
-- [ ] Yeni `billing/SolisBillingManager.kt` ve `billing/ProGate.kt` katmanlarını oluştur (`solis_pro_lifetime` sorgulama, `launchBillingFlow`, zorunlu **`acknowledgePurchase`**, açılışta `queryPurchasesAsync`, yerelde güvenli önbellek ile offline Pro doğrulaması ve **"Satın Almayı Geri Yükle / Restore Purchases"**).
-- [ ] Yeni `ui/components/SolisProSheet.kt` (sakin, baskısız paywall ekranı: Free vs Lifetime karşılaştırması, lokalize Play fiyatı, Tek Seferlik Satın Al ve Geri Yükle butonları) oluştur.
-- [ ] Ücretsiz/Pro sınırlarını ilgili ekranlara ve action'lara bağla:
-  - Finans, Spor ve Bakım modülleri için Pro kilidi + şık önizleme/kilit kartı.
-  - Alışkanlıklar (>3), Notlar (>3) + Not fontları, JSON Yedekleme/Geri Yükleme, ekstra temalar ve gelişmiş widget aksiyonları için `ProGate` kontrolü.
+- [ ] Yeni billing yöneticisi ve `billing/ProGate.kt` katmanlarını oluştur (tek seferlik `*_pro_lifetime` sorgulama, `launchBillingFlow`, zorunlu **`acknowledgePurchase`**, açılışta `queryPurchasesAsync`, yerelde güvenli önbellek ile offline Pro doğrulaması ve **"Satın Almayı Geri Yükle / Restore Purchases"**).
+- [ ] Sakin, baskısız Pro paywall ekranı (Free vs Lifetime karşılaştırması, lokalize Play fiyatı, Tek Seferlik Satın Al ve Geri Yükle butonları) oluştur.
+- [ ] Ücretsiz/Pro sınırlarını ilgili ekranlara ve action'lara bağla (**Seçenek 1 — Çekirdekte derinlik**):
+  - Temel Takvim, Görevler, zaman ayarlı hatırlatmalar ve ilk 3 Alışkanlık **%100 ücretsiz**.
+  - **Pro:** Gelişmiş / tekrarlayan hatırlatma kuralları, gelişmiş widget'lar, `>3` alışkanlık, JSON Yedekleme/Geri Yükleme, ekstra temalar ve isteğe bağlı modüller (`Spor, Bakım, Finans, Market, Notlar`).
 - [ ] **Doğrulama:** `ProGate` ve faturalandırma durum geçişleri için birim testleri yazılmalı; Play Console **License Testing** ile satın alma, `acknowledgePurchase`, silip yeniden yükleme ve "Restore Purchases" senaryoları test edilmeli.
 
 ---
@@ -145,13 +157,13 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 - [ ] **Gizlilik Politikası (`docs/privacy-policy.html`):** EN + TR iki dilli gizlilik politikası sayfasını hazırla ve GitHub Pages üzerinden yayınla (*"Hiçbir kişisel veri sunucuya gönderilmez, tüm veriler cihaz içinde saklanır"*).
 - [ ] **Mağaza Varlıkları & Metinler (EN + TR):**
   - 512×512 yüksek çözünürlüklü mağaza ikonu
-  - 1024×500 Feature Graphic (SolisDayArc & Android-first vurgusu)
-  - En az 4'er adet EN ve TR telefon ekran görüntüsü (`Bugün / SolisDayArc`, `Plan`, `Ritim`, `Kasa / Finans` + `Widget`)
+  - 1024×500 Feature Graphic (İnteraktif günlük ilerleme hero'su & Takvim/Hatırlatma vurgusu)
+  - En az 4'er adet EN ve TR telefon ekran görüntüsü (`Bugün / İlerleme Hero`, `Takvim & Hatırlatıcılar`, `Görevler`, `Ritim` + `Widget`)
   - Kısa ve uzun mağaza açıklamaları (EN + TR)
 - [ ] **Google Play Console Kurulumu:**
   - `$25` geliştirici hesabı doğrulaması ve uygulama kaydı
   - App Content → **Data Safety** ("No data collected / shared"), **IARC** yaş derecelendirmesi, Hedef Kitle
-  - Monetization → **In-app products** altında `solis_pro_lifetime` (`$4.99` / `₺149`) ürününü aktifleştirme
+  - Monetization → **In-app products** altında kesinleşen tek seferlik Pro ürününü (`$4.99` / `₺149`) aktifleştirme
 - [ ] **Kapalı Test (Closed Testing):** `.aab` yüklemesi, en az **12 testçi × 14 gün** kesintisiz katılım takibi, Android Vitals çökme/ANR kontrolü.
 - [ ] **Üretim (Production) v1.0 Lansmanı & Vergi Teyidi:** Production incelemesine gönderim; ilk gelir akışı öncesi GVK 20/B (%15 istisna hesabı) ve 4/a–Bağ-Kur durumunun bir mali müşavir ile 5 dakika teyit edilmesi.
 
@@ -159,8 +171,8 @@ Orijinal uygulamanın menü yerleri ve sayfa düzeninden yapısal olarak ayrılm
 
 ## 4. Dikkat Edilmesi Gereken Kritik Tuzaklar (Pitfalls)
 
-1. **`applicationId` geri dönülmezdir:** Play Console'a ilk `.aab` yüklendiği anda `com.ygercan.solisday` kilitlenir. Bu yüzden Faz 4 tamamlanıp paket adı kesinleşmeden Play Console'a APK/AAB yükleme.
+1. **`applicationId` geri dönülmezdir:** Play Console'a ilk `.aab` yüklendiği anda `applicationId` kilitlenir. Bu yüzden marka adı netleşip Faz 4 tamamlanmadan Play Console'a APK/AAB yükleme.
 2. **`REQUEST_INSTALL_PACKAGES` otomatik ret sebebidir:** Mevcut `AppUpdateManager.kt` ve manifestteki paket yükleme izni Google Play botları tarafından doğrudan reddedilir; Play sürümünde kesinlikle yer almamalı.
 3. **`kotlinx.serialization` enum kırılmaları:** `PlannerModels.kt` içindeki enum adları (`WORK`, `KUVVET`, `MAAS`, vb.) değiştirilirse kullanıcıların mevcut JSON verileri ve eski yedekleri bozulur. Görünen metinleri `@StringRes` ile ayır, serileştirilen enum adlarını veya `@SerialName` etiketlerini olduğu gibi koru.
 4. **`acknowledgePurchase` atlanırsa otomatik iade olur:** Google Play Billing v7'de tek seferlik satın almalar 3 gün içinde `acknowledgePurchase` ile onaylanmazsa Google ödemeyi kullanıcıya otomatik iade eder.
-5. **Sabit `₺` formatı global deneyimi bozar:** Mevcut `CurrencyUtils.kt` doğrudan `trLocale` ve `₺` basıyor; Faz 3'te cihaz locale'ine göre varsayılan seçilen ve Ayarlar'dan değiştirilebilen para birimi desteği eklenmeden global İngilizce çıkış yapılmamalıdır.
+5. **Sabit `₺` formatı global deneyimi bozar:** Faz 3'te çözüldü; cihaz locale'ine göre varsayılan seçilen ve Ayarlar'dan değiştirilebilen para birimi (`TRY / USD / EUR / GBP`) korunmalıdır.

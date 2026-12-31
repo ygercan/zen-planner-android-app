@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -65,8 +66,12 @@ fun CalendarScreen(
     }
 
     val monthKey = String.format(Locale.US, "%04d-%02d", viewYear, viewMonth + 1)
-    val selectedDayEvents = uiState.planner.events.filter { it.date == selectedIso }
-    val monthEvents = uiState.planner.events.filter { it.date.startsWith(monthKey) }
+    val selectedDayEvents = uiState.planner.events
+        .filter { it.date == selectedIso }
+        .sortedWith(compareBy<CalendarEvent>({ it.reminderTime ?: "99:99" }, { it.title }))
+    val monthEvents = uiState.planner.events
+        .filter { it.date.startsWith(monthKey) }
+        .sortedWith(compareBy<CalendarEvent>({ it.date }, { it.reminderTime ?: "99:99" }))
 
     fun categoryColor(cat: EventCategory): Color = when (cat) {
         EventCategory.WORK -> colors.accentWork
@@ -299,6 +304,7 @@ private fun SwipeableEventRow(
     ZenSwipeRow(
         itemKey = "ev_${event.id}_$showDate",
         onSwipeDelete = onDelete,
+        onClick = onLongClick,
         onLongClick = onLongClick
     ) {
         Row(
@@ -316,21 +322,44 @@ private fun SwipeableEventRow(
                     .clip(CircleShape)
                     .background(accent)
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = colors.inkPrimary
                 )
-                Text(
-                    text = if (showDate) {
-                        "${DateUtils.formatLongDate(event.date, locale)} • $categoryLabel"
-                    } else {
-                        categoryLabel
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (showDate) {
+                            "${DateUtils.formatLongDate(event.date, locale)} • $categoryLabel"
+                        } else {
+                            categoryLabel
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted
+                    )
+                    if (!event.reminderTime.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Alarm,
+                                contentDescription = stringResource(R.string.cd_reminder_time),
+                                tint = accent,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = event.reminderTime,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = accent
+                            )
+                        }
+                    }
+                }
             }
             Surface(shape = CircleShape, color = accent.copy(alpha = 0.14f)) {
                 Text(

@@ -28,7 +28,8 @@ import kotlin.math.abs
 
 enum class ReminderTargetType {
     TASK,
-    HABIT
+    HABIT,
+    EVENT
 }
 
 data class ReminderPayload(
@@ -210,6 +211,30 @@ object ReminderNotificationHelper {
         return computeNextDailyTriggerMillis(hour, minute, skipToday = false, nowMillis = nowMillis, minLeadMillis = minLeadMillis)
     }
 
+    fun computeEventTriggerMillis(
+        dateIso: String,
+        hour: Int,
+        minute: Int,
+        nowMillis: Long = System.currentTimeMillis(),
+        minLeadMillis: Long = 2_000L
+    ): Long? {
+        val parts = dateIso.split("-")
+        if (parts.size != 3) return null
+        val y = parts[0].toIntOrNull() ?: return null
+        val m = parts[1].toIntOrNull() ?: return null
+        val d = parts[2].toIntOrNull() ?: return null
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, y)
+            set(Calendar.MONTH, m - 1)
+            set(Calendar.DAY_OF_MONTH, d)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return if (cal.timeInMillis > nowMillis + minLeadMillis) cal.timeInMillis else null
+    }
+
     fun formatRemainingTime(
         context: Context,
         triggerAtMillis: Long,
@@ -342,6 +367,31 @@ object ReminderNotificationHelper {
             }
         }
 
+        state.events.forEach { event ->
+            val parsed = parseHourMinute(event.reminderTime)
+            if (parsed != null) {
+                val trigger = computeEventTriggerMillis(
+                    dateIso = event.date,
+                    hour = parsed.first,
+                    minute = parsed.second,
+                    nowMillis = nowMillis
+                )
+                if (trigger != null) {
+                    result.add(
+                        ScheduledReminderInfo(
+                            id = "event_${event.id}",
+                            targetType = ReminderTargetType.EVENT,
+                            itemId = event.id,
+                            title = event.title,
+                            timeText = event.reminderTime.orEmpty(),
+                            triggerAtMillis = trigger,
+                            isDailySummary = false
+                        )
+                    )
+                }
+            }
+        }
+
         return result.sortedBy { it.triggerAtMillis }
     }
 
@@ -455,6 +505,34 @@ object ReminderNotificationHelper {
                     title = lctx.getString(R.string.notif_habit_title_at, habit.reminderTime.orEmpty()),
                     body = habit.name
                 )
+            }
+        }
+
+        // 5. Timed calendar event reminders (future dates/times only)
+        state.events.forEach { event ->
+            val parsed = parseHourMinute(event.reminderTime)
+            if (parsed != null) {
+                val trigger = computeEventTriggerMillis(
+                    dateIso = event.date,
+                    hour = parsed.first,
+                    minute = parsed.second,
+                    nowMillis = nowMillis,
+                    minLeadMillis = minLeadMillis
+                )
+                if (trigger != null) {
+                    val code = requestCodeFor("event", event.id)
+                    activeCodes.add(code)
+                    scheduleAlarm(
+                        context = appContext,
+                        alarmManager = alarmManager,
+                        requestCode = code,
+                        triggerAtMillis = trigger,
+                        targetType = ReminderTargetType.EVENT,
+                        itemId = event.id,
+                        title = lctx.getString(R.string.notif_event_title_at, event.reminderTime.orEmpty()),
+                        body = event.title
+                    )
+                }
             }
         }
 
@@ -609,6 +687,7 @@ object ReminderNotificationHelper {
                     null
                 }
             }
+            ReminderTargetType.EVENT -> null
         }
     }
 
@@ -647,7 +726,7 @@ object ReminderNotificationHelper {
             .setAutoCancel(true)
             .setContentIntent(openPending)
 
-        if (!itemId.isNullOrBlank()) {
+        if (!itemId.isNullOrBlank() && targetType != ReminderTargetType.EVENT) {
             val completeIntent = Intent(context, ReminderReceiver::class.java).apply {
                 action = ACTION_QUICK_COMPLETE
                 putExtra(EXTRA_TARGET_TYPE, targetType.name)

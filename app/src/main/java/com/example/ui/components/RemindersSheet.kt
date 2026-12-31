@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.model.EventCategory
 import com.example.notifications.ReminderNotificationHelper
 import com.example.notifications.ReminderTargetType
 import com.example.notifications.ScheduledReminderInfo
@@ -376,6 +377,13 @@ private sealed interface ActiveTimePickerTarget {
     data object DailyHabit : ActiveTimePickerTarget
     data class TaskItem(val id: String, val title: String, val current: String?) : ActiveTimePickerTarget
     data class HabitItem(val id: String, val name: String, val current: String?) : ActiveTimePickerTarget
+    data class EventItem(
+        val id: String,
+        val title: String,
+        val category: EventCategory,
+        val date: String,
+        val current: String?
+    ) : ActiveTimePickerTarget
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -940,10 +948,16 @@ fun RemindersSheet(
                         )
                         customReminders.forEach { info ->
                             val isTask = info.targetType == ReminderTargetType.TASK
-                            val accent = if (isTask) colors.accentWork else colors.accentFitness
+                            val isEvent = info.targetType == ReminderTargetType.EVENT
+                            val accent = when (info.targetType) {
+                                ReminderTargetType.TASK -> colors.accentWork
+                                ReminderTargetType.HABIT -> colors.accentFitness
+                                ReminderTargetType.EVENT -> colors.accentWater
+                            }
                             val rowTargetSelected = when (val t = pickerTarget) {
                                 is ActiveTimePickerTarget.TaskItem -> isTask && t.id == info.itemId
-                                is ActiveTimePickerTarget.HabitItem -> !isTask && t.id == info.itemId
+                                is ActiveTimePickerTarget.HabitItem -> info.targetType == ReminderTargetType.HABIT && t.id == info.itemId
+                                is ActiveTimePickerTarget.EventItem -> isEvent && t.id == info.itemId
                                 else -> false
                             }
                             ScheduledReminderRow(
@@ -952,18 +966,24 @@ fun RemindersSheet(
                                 accent = accent,
                                 onEditTime = {
                                     val id = info.itemId ?: return@ScheduledReminderRow
-                                    pickerTarget = if (rowTargetSelected) {
-                                        null
-                                    } else if (isTask) {
-                                        ActiveTimePickerTarget.TaskItem(id, info.title, info.timeText)
-                                    } else {
-                                        ActiveTimePickerTarget.HabitItem(id, info.title, info.timeText)
+                                    pickerTarget = when {
+                                        rowTargetSelected -> null
+                                        isTask -> ActiveTimePickerTarget.TaskItem(id, info.title, info.timeText)
+                                        isEvent -> {
+                                            val ev = state.events.firstOrNull { it.id == id } ?: return@ScheduledReminderRow
+                                            ActiveTimePickerTarget.EventItem(ev.id, ev.title, ev.category, ev.date, info.timeText)
+                                        }
+                                        else -> ActiveTimePickerTarget.HabitItem(id, info.title, info.timeText)
                                     }
                                 },
                                 onRemove = {
                                     val id = info.itemId ?: return@ScheduledReminderRow
                                     if (rowTargetSelected) pickerTarget = null
-                                    if (isTask) viewModel.clearTaskReminder(id) else viewModel.clearHabitReminder(id)
+                                    when (info.targetType) {
+                                        ReminderTargetType.TASK -> viewModel.clearTaskReminder(id)
+                                        ReminderTargetType.HABIT -> viewModel.clearHabitReminder(id)
+                                        ReminderTargetType.EVENT -> viewModel.clearEventReminder(id)
+                                    }
                                 }
                             )
                             AnimatedVisibility(visible = rowTargetSelected) {
@@ -978,6 +998,14 @@ fun RemindersSheet(
                                                 viewModel.updateTask(id = currentTarget.id, reminderTime = formatted)
                                             is ActiveTimePickerTarget.HabitItem ->
                                                 viewModel.updateHabit(id = currentTarget.id, name = currentTarget.name, reminderTime = formatted)
+                                            is ActiveTimePickerTarget.EventItem ->
+                                                viewModel.updateEvent(
+                                                    id = currentTarget.id,
+                                                    title = currentTarget.title,
+                                                    category = currentTarget.category,
+                                                    date = currentTarget.date,
+                                                    reminderTime = formatted
+                                                )
                                             else -> Unit
                                         }
                                         nowMillis = System.currentTimeMillis()

@@ -4,22 +4,29 @@ import com.example.model.*
 import com.example.util.DateUtils
 
 object SeedData {
+    val CORE_TABS: Set<TabId> = setOf(
+        TabId.TODAY,
+        TabId.WORK,
+        TabId.CALENDAR,
+        TabId.HABITS
+    )
+
     val DEFAULT_MODULES: List<ModuleConfig> = listOf(
         TabId.TODAY,
         TabId.WORK,
         TabId.CALENDAR,
-        TabId.FINANCE,
-        TabId.GROCERIES,
-        TabId.SELFCARE,
-        TabId.FITNESS,
         TabId.HABITS,
-        TabId.NOTES
-    ).mapIndexed { index, tabId ->
+        TabId.FITNESS,
+        TabId.SELFCARE,
+        TabId.GROCERIES,
+        TabId.NOTES,
+        TabId.FINANCE
+    ).map { tabId ->
         ModuleConfig(
             id = tabId,
             label = tabId.defaultLabel,
-            enabled = true,
-            showInBottomBar = index < 3
+            enabled = tabId in CORE_TABS,
+            showInBottomBar = tabId in CORE_TABS
         )
     }
 
@@ -33,7 +40,8 @@ object SeedData {
             mood = MoodLevel.MID,
             monthlyBudget = 0.0,
             monthlyIncome = 0.0,
-            weeklyWorkoutGoal = 4
+            weeklyWorkoutGoal = 4,
+            coreModulesMigrated = true
         )
     }
 }
