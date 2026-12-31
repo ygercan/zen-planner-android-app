@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.SeedData
 import com.example.model.AppCurrency
 import com.example.model.AppLanguage
 import com.example.model.TabId
@@ -249,6 +250,86 @@ fun SettingsScreen(
 
                     // 2. Modules On/Off Card
                     item(key = "settings_modules") {
+                        val enabledTabIds = modules.filter { it.enabled }.map { it.id }.toSet()
+                        val isCorePreset = enabledTabIds == SeedData.CORE_TABS
+                        val isAllPreset = enabledCount == modules.size
+                        val coreModules = modules.filter { it.id in SeedData.CORE_TABS }
+                        val optionalModules = modules.filter { it.id !in SeedData.CORE_TABS }
+
+                        @Composable
+                        fun ModuleToggleRow(mod: com.example.model.ModuleConfig) {
+                            val isAlwaysActive = mod.id == TabId.TODAY || (mod.enabled && enabledCount <= 1)
+                            val hub = NavHub.forTab(mod.id)
+                            val accent = tabAccent(mod.id, colors)
+                            val softTint = tabPastelTint(mod.id, colors)
+                            val placementLabel = if (!mod.enabled) {
+                                stringResource(R.string.settings_module_off)
+                            } else {
+                                stringResource(
+                                    R.string.settings_module_in_hub,
+                                    stringResource(hub.labelRes)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .testTag("module_setting_${mod.id.name.lowercase()}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (mod.enabled) softTint else colors.subtle),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = tabIcon(mod.id),
+                                        contentDescription = null,
+                                        tint = if (mod.enabled) accent else colors.inkMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(mod.id.labelRes),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (mod.enabled) colors.inkPrimary else colors.inkMuted,
+                                        textDecoration = if (mod.enabled) TextDecoration.None else TextDecoration.LineThrough,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = placementLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                        color = if (mod.enabled) accent else colors.inkMuted
+                                    )
+                                }
+
+                                Switch(
+                                    checked = mod.enabled,
+                                    onCheckedChange = {
+                                        if (!isAlwaysActive) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.toggleModuleEnabled(mod.id)
+                                        }
+                                    },
+                                    enabled = !isAlwaysActive,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.cardSolid,
+                                        checkedTrackColor = accent
+                                    ),
+                                    modifier = Modifier.testTag("module_toggle_${mod.id.name.lowercase()}")
+                                )
+                            }
+                        }
+
                         ZenCard(accentGlow = colors.accentSelfCare) {
                             SectionHeaderRow(
                                 title = stringResource(R.string.settings_modules_title),
@@ -262,82 +343,68 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkMuted
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(10.dp))
 
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                modules.forEach { mod ->
-                                    val isAlwaysActive = mod.id == TabId.TODAY || (mod.enabled && enabledCount <= 1)
-                                    val hub = NavHub.forTab(mod.id)
-                                    val accent = tabAccent(mod.id, colors)
-                                    val softTint = tabPastelTint(mod.id, colors)
-                                    val placementLabel = if (!mod.enabled) {
-                                        stringResource(R.string.settings_module_off)
-                                    } else {
-                                        stringResource(
-                                            R.string.settings_module_in_hub,
-                                            stringResource(hub.labelRes)
-                                        )
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(colors.surfaceSoft)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                                            .testTag("module_setting_${mod.id.name.lowercase()}"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(if (mod.enabled) softTint else colors.subtle),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = tabIcon(mod.id),
-                                                contentDescription = null,
-                                                tint = if (mod.enabled) accent else colors.inkMuted,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(mod.id.labelRes),
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = if (mod.enabled) colors.inkPrimary else colors.inkMuted,
-                                                textDecoration = if (mod.enabled) TextDecoration.None else TextDecoration.LineThrough,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = placementLabel,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                                color = if (mod.enabled) accent else colors.inkMuted
-                                            )
-                                        }
-
-                                        Switch(
-                                            checked = mod.enabled,
-                                            onCheckedChange = {
-                                                if (!isAlwaysActive) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    viewModel.toggleModuleEnabled(mod.id)
-                                                }
-                                            },
-                                            enabled = !isAlwaysActive,
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = colors.cardSolid,
-                                                checkedTrackColor = accent
-                                            ),
-                                            modifier = Modifier.testTag("module_toggle_${mod.id.name.lowercase()}")
-                                        )
-                                    }
-                                }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surfaceSoft)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                ZenPillButton(
+                                    label = stringResource(R.string.settings_modules_preset_core),
+                                    selected = isCorePreset,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.applyCoreModulesPreset()
+                                    },
+                                    activeColor = colors.accentWork,
+                                    activeTextColor = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ZenPillButton(
+                                    label = stringResource(R.string.settings_modules_preset_all, modules.size),
+                                    selected = isAllPreset,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.enableAllModules()
+                                    },
+                                    activeColor = colors.accentSelfCare,
+                                    activeTextColor = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
+
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = stringResource(R.string.settings_modules_core_group),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accentWork
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                coreModules.forEach { mod -> ModuleToggleRow(mod) }
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = stringResource(R.string.settings_modules_optional_group),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.inkMuted
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                optionalModules.forEach { mod -> ModuleToggleRow(mod) }
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.settings_modules_data_safe_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkMuted
+                            )
                         }
                     }
 
@@ -446,6 +513,9 @@ fun SettingsScreen(
 
                             Spacer(Modifier.height(14.dp))
 
+                            val fitnessEnabled = modules.any { it.id == TabId.FITNESS && it.enabled }
+                            val financeEnabled = modules.any { it.id == TabId.FINANCE && it.enabled }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -457,68 +527,50 @@ fun SettingsScreen(
                                     onPlus = { viewModel.setGoals(state.waterGoal + 1, state.weeklyWorkoutGoal) },
                                     modifier = Modifier.weight(1f)
                                 )
-                                SettingsGoalStepperCard(
-                                    label = stringResource(R.string.settings_goal_fitness),
-                                    valueText = stringResource(R.string.settings_goal_fitness_val, state.weeklyWorkoutGoal),
-                                    onMinus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal - 1) },
-                                    onPlus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal + 1) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            Spacer(Modifier.height(10.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                SettingsGoalStepperCard(
-                                    label = stringResource(R.string.settings_goal_sunrise),
-                                    valueText = formatMinutesAsClock(state.dayStartMinutes),
-                                    onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes - 30, state.dayEndMinutes) },
-                                    onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes + 30, state.dayEndMinutes) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                SettingsGoalStepperCard(
-                                    label = stringResource(R.string.settings_goal_sunset),
-                                    valueText = formatMinutesAsClock(state.dayEndMinutes),
-                                    onMinus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes - 30) },
-                                    onPlus = { viewModel.setDaylightWindow(state.dayStartMinutes, state.dayEndMinutes + 30) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            Spacer(Modifier.height(12.dp))
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(colors.surfaceSoft)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.settings_finance_today_title),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.inkPrimary
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_finance_today_sub),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.inkMuted
+                                if (fitnessEnabled) {
+                                    SettingsGoalStepperCard(
+                                        label = stringResource(R.string.settings_goal_fitness),
+                                        valueText = stringResource(R.string.settings_goal_fitness_val, state.weeklyWorkoutGoal),
+                                        onMinus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal - 1) },
+                                        onPlus = { viewModel.setGoals(state.waterGoal, state.weeklyWorkoutGoal + 1) },
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
-                                Switch(
-                                    checked = state.showFinanceCardOnToday,
-                                    onCheckedChange = { viewModel.toggleFinanceCardOnToday() },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = colors.cardSolid,
-                                        checkedTrackColor = colors.accentFinance
+                            }
+
+                            if (financeEnabled) {
+                                Spacer(Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(colors.surfaceSoft)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.settings_finance_today_title),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.inkPrimary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_finance_today_sub),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkMuted
+                                        )
+                                    }
+                                    Switch(
+                                        checked = state.showFinanceCardOnToday,
+                                        onCheckedChange = { viewModel.toggleFinanceCardOnToday() },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = colors.cardSolid,
+                                            checkedTrackColor = colors.accentFinance
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     }

@@ -35,10 +35,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderNotificationHelper.buildDailyNotificationPayload(lctx, state, targetType)
                 } else {
                     val customTitle = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE)
-                        ?: if (targetType == ReminderTargetType.TASK) {
-                            lctx.getString(R.string.notif_daily_task_title)
-                        } else {
-                            lctx.getString(R.string.notif_daily_habit_title)
+                        ?: when (targetType) {
+                            ReminderTargetType.TASK -> lctx.getString(R.string.notif_daily_task_title)
+                            ReminderTargetType.HABIT -> lctx.getString(R.string.notif_daily_habit_title)
+                            ReminderTargetType.EVENT -> lctx.getString(R.string.notif_event_fallback_title)
                         }
                     val customBody = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY) ?: ""
 
@@ -50,6 +50,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         ReminderTargetType.HABIT -> {
                             val habit = state.habits.firstOrNull { it.id == itemId }
                             habit == null || HabitStreakEngine.effectiveDateSet(habit, weekDays).contains(todayIso)
+                        }
+                        ReminderTargetType.EVENT -> {
+                            state.events.none { it.id == itemId }
                         }
                     }
                     if (alreadyDoneOrDeleted) null else ReminderPayload(
@@ -128,6 +131,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             )
                         )
                     }
+                    ReminderTargetType.EVENT -> Unit
                 }
 
                 NotificationManagerCompat.from(context).cancel(notificationId)

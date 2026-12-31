@@ -365,6 +365,7 @@ fun ZenPlannerApp(
                                                     viewModel.setActiveTab(target)
                                                 }
                                             },
+                                            onOpenReminders = { remindersSheetOpen = true },
                                             onLongPress = { activeLongPressItem = it },
                                             onDeletedWithUndo = ::showUndoSnackbar,
                                             onQuickAdd = { quickAddOpen = true }
@@ -521,7 +522,8 @@ fun ZenPlannerApp(
                             quickAddOpen = false
                             quickAddOverrideKind = null
                         },
-                        initialKindOverride = quickAddOverrideKind
+                        initialKindOverride = quickAddOverrideKind,
+                        enabledTabs = enabledTabIds
                     )
                 }
 

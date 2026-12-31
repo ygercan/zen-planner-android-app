@@ -56,7 +56,8 @@ fun QuickAddSheet(
     viewModel: PlannerViewModel,
     onNoteCreated: (String) -> Unit,
     onDismiss: () -> Unit,
-    initialKindOverride: QuickAddKind? = null
+    initialKindOverride: QuickAddKind? = null,
+    enabledTabs: Set<TabId> = TabId.entries.toSet()
 ) {
     val colors = ZenTheme.colors
     val context = LocalContext.current
@@ -124,15 +125,20 @@ fun QuickAddSheet(
     var incomeCategory by remember { mutableStateOf(IncomeCategory.MAAS) }
     var billDueDay by remember { mutableStateOf("15") }
 
-    val todayChoices = listOf(
-        QuickAddKind.TASK,
-        QuickAddKind.SCHEDULE,
-        QuickAddKind.TRACKER,
-        QuickAddKind.EVENT,
-        QuickAddKind.HABIT,
-        QuickAddKind.FINANCE,
-        QuickAddKind.NOTE
-    )
+    val todayChoices = remember(enabledTabs) {
+        buildList {
+            add(QuickAddKind.TASK)
+            if (TabId.CALENDAR in enabledTabs) add(QuickAddKind.EVENT)
+            add(QuickAddKind.SCHEDULE)
+            if (TabId.HABITS in enabledTabs) add(QuickAddKind.HABIT)
+            add(QuickAddKind.TRACKER)
+            if (TabId.GROCERIES in enabledTabs) add(QuickAddKind.GROCERY)
+            if (TabId.FITNESS in enabledTabs) add(QuickAddKind.WORKOUT)
+            if (TabId.SELFCARE in enabledTabs) add(QuickAddKind.SELFCARE)
+            if (TabId.FINANCE in enabledTabs) add(QuickAddKind.FINANCE)
+            if (TabId.NOTES in enabledTabs) add(QuickAddKind.NOTE)
+        }
+    }
 
     val accent = when (selectedKind) {
         QuickAddKind.TASK -> if (taskCategory == TaskCategory.WORK) colors.accentWork else colors.accentPrivate
@@ -168,7 +174,7 @@ fun QuickAddSheet(
             QuickAddKind.EVENT -> {
                 if (title.isBlank()) return
                 val targetIso = if (activeTab == TabId.CALENDAR) calendarDateIso else selectedDateIso
-                viewModel.addEvent(targetIso, title, eventCategory)
+                viewModel.addEvent(targetIso, title, eventCategory, reminderTime)
             }
             QuickAddKind.GROCERY -> {
                 if (title.isBlank()) return
@@ -285,6 +291,7 @@ fun QuickAddSheet(
                                     title = ""
                                     secondaryText = ""
                                     amountText = ""
+                                    reminderTime = null
                                     instantAddedLabel = null
                                 },
                                 activeColor = accent,
@@ -444,12 +451,25 @@ fun QuickAddSheet(
                     }
 
                     QuickAddKind.EVENT -> {
+                        val eventPresets = listOf(
+                            stringResource(R.string.preset_event_1),
+                            stringResource(R.string.preset_event_2),
+                            stringResource(R.string.preset_event_3),
+                            stringResource(R.string.preset_event_4)
+                        )
                         ZenTextInput(
                             value = title,
                             onValueChange = { title = it },
                             placeholder = stringResource(R.string.qa_event_placeholder),
                             onDone = ::submit,
                             modifier = Modifier.fillMaxWidth().testTag("quick_add_title_input")
+                        )
+                        QuickPickChipsRow(
+                            label = stringResource(R.string.qa_quick_picks_label),
+                            options = eventPresets,
+                            selectedValue = title,
+                            accent = accent,
+                            onSelect = { title = it }
                         )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -465,6 +485,11 @@ fun QuickAddSheet(
                                 )
                             }
                         }
+                        ReminderTimePickerRow(
+                            selectedTime = reminderTime,
+                            accentColor = accent,
+                            onSelectTime = { reminderTime = it }
+                        )
                     }
 
                     QuickAddKind.GROCERY -> {

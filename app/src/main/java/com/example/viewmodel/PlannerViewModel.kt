@@ -201,7 +201,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         val effectiveLocale = cleanState.appLanguage.resolveLocale(systemLocale)
         val weekDays = DateUtils.getWeekDays(selectedDateIso, effectiveLocale)
         val dayIdx = DateUtils.getDayOfWeekIndex(selectedDateIso)
-        val dayMetrics = weekDays.mapIndexed { idx, info -> computeDayMetrics(cleanState, info.iso, idx) }
+        val dayMetrics = weekDays.mapIndexed { idx, info -> computeDayMetrics(cleanState, info.iso, idx, weekDays) }
         val metrics = dayMetrics.getOrElse(dayIdx) { PlannerMetrics() }
         val currentDayLog = getDayLog(cleanState, selectedDateIso)
         return PlannerUiState(
@@ -225,14 +225,21 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         return ((done.toDouble() / total.toDouble()) * 100.0).roundToInt()
     }
 
-    private fun computeDayMetrics(state: PlannerState, iso: String, dayIdx: Int): PlannerMetrics {
+    private fun computeDayMetrics(
+        state: PlannerState,
+        iso: String,
+        dayIdx: Int,
+        weekDays: List<WeekDayInfo>
+    ): PlannerMetrics {
         val log = getDayLog(state, iso)
+        val enabledTabs = state.modules.filter { it.enabled }.map { it.id }.toSet()
         val dayTasks = state.tasks.filter { !it.carryover && it.dueDate == iso }
         val workTasks = dayTasks.filter { it.category == TaskCategory.WORK }
         val privateTasks = dayTasks.filter { it.category == TaskCategory.PRIVATE }
 
         val workPct = calcPct(workTasks.count { it.done }, workTasks.size)
         val privatePct = calcPct(privateTasks.count { it.done }, privateTasks.size)
+        val tasksPct = calcPct(dayTasks.count { it.done }, dayTasks.size)
         val selfCarePct = calcPct(
             state.routineSteps.count { log.doneRoutineIds.contains(it.id) },
             state.routineSteps.size
@@ -249,25 +256,34 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
             state.trackerChecks.size
         )
         val habitsPct = calcPct(
-            state.habits.count { it.days.getOrNull(dayIdx) == true },
+            state.habits.count { HabitStreakEngine.effectiveDateSet(it, weekDays).contains(iso) },
             state.habits.size
         )
 
-        val parts = mutableListOf(
-            selfCarePct to 0.2,
-            schedulePct to 0.2,
-            habitsPct to 0.15,
-            ((waterPct + trackerPct) / 2) to 0.15
-        )
-        if (workTasks.isNotEmpty()) parts.add(workPct to 0.25)
-        if (privateTasks.isNotEmpty()) parts.add(privatePct to 0.2)
+        val parts = mutableListOf<Pair<Int, Double>>()
+        if (dayTasks.isNotEmpty()) parts.add(tasksPct to 0.35)
+        if (state.schedule.isNotEmpty()) parts.add(schedulePct to 0.20)
+        if (TabId.HABITS in enabledTabs && state.habits.isNotEmpty()) parts.add(habitsPct to 0.20)
+        if (TabId.SELFCARE in enabledTabs && state.routineSteps.isNotEmpty()) parts.add(selfCarePct to 0.15)
+        if (state.trackerChecks.isNotEmpty()) parts.add(trackerPct to 0.10)
+        if (log.waterGlasses > 0 || parts.isEmpty()) parts.add(waterPct to 0.10)
 
         val totalW = parts.sumOf { it.second }
         val dailyPct = if (totalW > 0.0) {
             (parts.sumOf { it.first * it.second } / totalW).roundToInt()
         } else 0
 
-        return PlannerMetrics(workPct, privatePct, selfCarePct, fitnessPct, dailyPct)
+        return PlannerMetrics(
+            workPct = workPct,
+            privatePct = privatePct,
+            selfCarePct = selfCarePct,
+            fitnessPct = fitnessPct,
+            dailyPct = dailyPct,
+            tasksPct = tasksPct,
+            schedulePct = schedulePct,
+            habitsPct = habitsPct,
+            waterPct = waterPct
+        )
     }
 
     private fun mutate(
@@ -508,24 +524,58 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Calendar Events
-    fun addEvent(date: String, title: String, category: EventCategory) {
+    fun addEvent(
+        date: String,
+        title: String,
+        category: EventCategory,
+        reminderTime: String? = null
+    ) {
         val clean = title.trim()
         if (clean.isEmpty()) return
+        val cleanReminder = reminderTime?.trim()?.takeIf { it.isNotEmpty() }
         mutate { s ->
-            val list = (s.events + CalendarEvent(uid("e"), date, clean, category, true)).sortedBy { it.date }
+            val list = (s.events + CalendarEvent(uid("e"), date, clean, category, true, cleanReminder))
+                .sortedWith(compareBy<CalendarEvent>({ it.date }, { it.reminderTime ?: "99:99" }))
             s.copy(events = list)
         }
     }
 
-    fun updateEvent(id: String, title: String, category: EventCategory, date: String) {
+    fun updateEvent(
+        id: String,
+        title: String,
+        category: EventCategory,
+        date: String,
+        reminderTime: String? = null,
+        clearReminder: Boolean = false
+    ) {
         val clean = title.trim()
         if (clean.isEmpty()) return
         mutate { s ->
             val list = s.events.map {
-                if (it.id == id) it.copy(title = clean, category = category, date = date) else it
-            }.sortedBy { it.date }
+                if (it.id == id) {
+                    val nextReminder = if (clearReminder) {
+                        null
+                    } else {
+                        reminderTime?.trim()?.takeIf { r -> r.isNotEmpty() } ?: it.reminderTime
+                    }
+                    it.copy(title = clean, category = category, date = date, reminderTime = nextReminder)
+                } else {
+                    it
+                }
+            }.sortedWith(compareBy<CalendarEvent>({ it.date }, { it.reminderTime ?: "99:99" }))
             s.copy(events = list)
         }
+    }
+
+    fun clearEventReminder(id: String) {
+        val event = _uiState.value.planner.events.firstOrNull { it.id == id } ?: return
+        updateEvent(
+            id = id,
+            title = event.title,
+            category = event.category,
+            date = event.date,
+            clearReminder = true
+        )
     }
 
     fun deleteEvent(id: String) {
@@ -882,6 +932,25 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun applyCoreModulesPreset() {
+        mutate(newTab = TabId.TODAY) { s ->
+            val updated = repository.normalizeModules(s.modules).map { mod ->
+                val isCore = mod.id in SeedData.CORE_TABS
+                mod.copy(enabled = isCore, showInBottomBar = isCore)
+            }
+            s.copy(modules = updated, coreModulesMigrated = true)
+        }
+    }
+
+    fun enableAllModules() {
+        mutate { s ->
+            val updated = repository.normalizeModules(s.modules).map { mod ->
+                mod.copy(enabled = true)
+            }
+            s.copy(modules = updated, coreModulesMigrated = true)
+        }
+    }
+
     fun setGoals(waterGoal: Int, weeklyWorkoutGoal: Int) {
         mutate { s ->
             s.copy(
@@ -931,7 +1000,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
                 dailyTaskReminderTime = prev.dailyTaskReminderTime,
                 dailyHabitReminderTime = prev.dailyHabitReminderTime,
                 appLanguage = prev.appLanguage,
-                currencyCode = prev.currencyCode
+                currencyCode = prev.currencyCode,
+                coreModulesMigrated = true
             )
         }
     }

@@ -122,7 +122,8 @@ data class CalendarEvent(
     val date: String,
     val title: String,
     val category: EventCategory,
-    val highlight: Boolean = false
+    val highlight: Boolean = false,
+    val reminderTime: String? = null
 )
 
 @Serializable
@@ -355,7 +356,8 @@ data class PlannerState(
     val dayStartMinutes: Int = 390,
     val dayEndMinutes: Int = 1170,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
-    val currencyCode: String = ""
+    val currencyCode: String = "",
+    val coreModulesMigrated: Boolean = false
 )
 
 data class PlannerMetrics(
@@ -363,7 +365,11 @@ data class PlannerMetrics(
     val privatePct: Int = 0,
     val selfCarePct: Int = 0,
     val fitnessPct: Int = 0,
-    val dailyPct: Int = 0
+    val dailyPct: Int = 0,
+    val tasksPct: Int = 0,
+    val schedulePct: Int = 0,
+    val habitsPct: Int = 0,
+    val waterPct: Int = 0
 )
 
 data class WeekDayInfo(

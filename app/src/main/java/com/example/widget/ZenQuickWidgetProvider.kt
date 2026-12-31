@@ -14,7 +14,9 @@ import com.example.data.PlannerRepository
 import com.example.model.DayLog
 import com.example.model.HabitStreakEngine
 import com.example.model.PlannerState
+import com.example.model.TabId
 import com.example.model.TaskCategory
+import com.example.notifications.ReminderNotificationHelper
 import com.example.notifications.ReminderSyncBus
 import com.example.notifications.ReminderSyncEvent
 import com.example.util.DateUtils
@@ -135,7 +137,11 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
             val dailyPct = computeTodayDailyPct(state, todayIso, weekDays, dayLog)
 
             val dateLabel = DateUtils.formatLongDate(todayIso, effectiveLocale)
+            val nowMillis = System.currentTimeMillis()
+            val nextRem = ReminderNotificationHelper.getUpcomingScheduledReminders(lctx, state, nowMillis)
+                .firstOrNull { !it.isDailySummary && it.triggerAtMillis <= nowMillis + 86_400_000L }
             val summaryText = when {
+                nextRem != null -> lctx.getString(R.string.widget_summary_next_reminder, nextRem.timeText, nextRem.title)
                 totalTasks > 0 -> lctx.getString(R.string.widget_summary_with_tasks, doneTasks, totalTasks, dailyPct)
                 dailyPct > 0 -> lctx.getString(R.string.widget_summary_balance, dailyPct)
                 else -> lctx.getString(R.string.widget_default_summary)
@@ -223,12 +229,9 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
             weekDays: List<com.example.model.WeekDayInfo>,
             log: DayLog
         ): Int {
+            val enabledTabs = state.modules.filter { it.enabled }.map { it.id }.toSet()
             val dayTasks = state.tasks.filter { !it.carryover && it.dueDate == todayIso }
-            val workTasks = dayTasks.filter { it.category == TaskCategory.WORK }
-            val privateTasks = dayTasks.filter { it.category == TaskCategory.PRIVATE }
-
-            val workPct = calcPct(workTasks.count { it.done }, workTasks.size)
-            val privatePct = calcPct(privateTasks.count { it.done }, privateTasks.size)
+            val tasksPct = calcPct(dayTasks.count { it.done }, dayTasks.size)
             val selfCarePct = calcPct(
                 state.routineSteps.count { log.doneRoutineIds.contains(it.id) },
                 state.routineSteps.size
@@ -247,14 +250,13 @@ class ZenQuickWidgetProvider : AppWidgetProvider() {
                 state.habits.size
             )
 
-            val parts = mutableListOf(
-                selfCarePct to 0.2,
-                schedulePct to 0.2,
-                habitsPct to 0.15,
-                ((waterPct + trackerPct) / 2) to 0.15
-            )
-            if (workTasks.isNotEmpty()) parts.add(workPct to 0.25)
-            if (privateTasks.isNotEmpty()) parts.add(privatePct to 0.2)
+            val parts = mutableListOf<Pair<Int, Double>>()
+            if (dayTasks.isNotEmpty()) parts.add(tasksPct to 0.35)
+            if (state.schedule.isNotEmpty()) parts.add(schedulePct to 0.20)
+            if (TabId.HABITS in enabledTabs && state.habits.isNotEmpty()) parts.add(habitsPct to 0.20)
+            if (TabId.SELFCARE in enabledTabs && state.routineSteps.isNotEmpty()) parts.add(selfCarePct to 0.15)
+            if (state.trackerChecks.isNotEmpty()) parts.add(trackerPct to 0.10)
+            if (log.waterGlasses > 0 || parts.isEmpty()) parts.add(waterPct to 0.10)
 
             val totalW = parts.sumOf { it.second }
             return if (totalW > 0.0) {

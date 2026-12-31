@@ -21,29 +21,50 @@ class PlannerRepository(context: Context) {
         prettyPrint = true
     }
 
-    private fun tryDecodeFile(file: File): PlannerState? {
+    private fun applyCoreFocusMigration(state: PlannerState): Pair<PlannerState, Boolean> {
+        val normalized = normalizeModules(state.modules)
+        if (!state.coreModulesMigrated) {
+            val migratedModules = normalized.map { mod ->
+                val isCore = mod.id in SeedData.CORE_TABS
+                mod.copy(
+                    enabled = isCore,
+                    showInBottomBar = isCore
+                )
+            }
+            return state.copy(
+                modules = migratedModules,
+                coreModulesMigrated = true
+            ) to true
+        }
+        return state.copy(modules = normalized) to false
+    }
+
+    private fun tryDecodeFile(file: File): Pair<PlannerState, Boolean>? {
         if (!file.exists()) return null
         return try {
             val raw = file.readText()
             if (raw.isBlank()) return null
             val decoded = json.decodeFromString(PlannerState.serializer(), raw)
-            decoded.copy(modules = normalizeModules(decoded.modules))
+            applyCoreFocusMigration(decoded)
         } catch (_: Exception) {
             null
         }
     }
 
     fun loadState(): PlannerState = synchronized(writeLock) {
-        tryDecodeFile(storageFile)?.let { return it }
-        tryDecodeFile(backupFile)?.let { recovered ->
+        tryDecodeFile(storageFile)?.let { (state, migrated) ->
+            if (migrated) saveState(state)
+            return state
+        }
+        tryDecodeFile(backupFile)?.let { (recovered, _) ->
             saveState(recovered)
             return recovered
         }
-        tryDecodeFile(legacyStorageFile)?.let { migrated ->
+        tryDecodeFile(legacyStorageFile)?.let { (migrated, _) ->
             saveState(migrated)
             return migrated
         }
-        tryDecodeFile(legacyBackupFile)?.let { migratedBackup ->
+        tryDecodeFile(legacyBackupFile)?.let { (migratedBackup, _) ->
             saveState(migratedBackup)
             return migratedBackup
         }
@@ -79,7 +100,7 @@ class PlannerRepository(context: Context) {
     fun importJson(raw: String): PlannerState? {
         return try {
             val decoded = json.decodeFromString(PlannerState.serializer(), raw)
-            decoded.copy(modules = normalizeModules(decoded.modules))
+            applyCoreFocusMigration(decoded).first
         } catch (_: Exception) {
             null
         }

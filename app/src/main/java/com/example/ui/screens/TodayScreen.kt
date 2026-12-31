@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.*
+import com.example.notifications.ReminderNotificationHelper
+import com.example.notifications.ReminderTargetType
 import com.example.ui.components.*
 import com.example.ui.theme.ZenTheme
 import com.example.util.CurrencyUtils
@@ -60,11 +63,13 @@ fun TodayScreen(
     uiState: PlannerUiState,
     viewModel: PlannerViewModel,
     onNavigate: (TabId) -> Unit,
+    onOpenReminders: () -> Unit,
     onLongPress: (LongPressItem) -> Unit,
     onDeletedWithUndo: (String) -> Unit,
     onQuickAdd: () -> Unit
 ) {
     val colors = ZenTheme.colors
+    val context = LocalContext.current
     val appLocale = LocalAppLocale.current
     val appCurrency = LocalAppCurrency.current
     val haptic = LocalHapticFeedback.current
@@ -72,6 +77,9 @@ fun TodayScreen(
     val log = uiState.currentDayLog
     val todayIso = uiState.todayIso
     val selectedIso = uiState.selectedDateIso
+    val enabledTabIds = remember(planner.modules) {
+        planner.modules.filter { it.enabled }.map { it.id }.toSet()
+    }
 
     val deletedTaskMsg = stringResource(R.string.today_undo_task)
     val deletedScheduleMsg = stringResource(R.string.today_undo_schedule)
@@ -86,6 +94,14 @@ fun TodayScreen(
         TodayTaskFilter.ALL -> dayTasks
         TodayTaskFilter.WORK -> workTasks
         TodayTaskFilter.PRIVATE -> privateTasks
+    }
+    val selectedDayEvents = remember(planner.events, selectedIso) {
+        planner.events
+            .filter { it.date == selectedIso }
+            .sortedWith(compareBy<CalendarEvent>({ it.reminderTime ?: "99:99" }, { it.title }))
+    }
+    val doneHabitsCount = remember(planner.habits, uiState.weekDays, selectedIso) {
+        planner.habits.count { HabitStreakEngine.effectiveDateSet(it, uiState.weekDays).contains(selectedIso) }
     }
 
     val uncompletedScheduleSorted = remember(planner.schedule, log.doneScheduleIds) {
@@ -123,66 +139,115 @@ fun TodayScreen(
             .take(3)
     }
 
+    val heroTasksLabel = stringResource(R.string.hero_pillar_tasks)
+    val heroCalLabel = stringResource(R.string.hero_pillar_calendar)
+    val heroHabitsLabel = stringResource(R.string.hero_pillar_habits)
+    val heroWaterLabel = stringResource(R.string.hero_pillar_water)
+
+    val heroPillars = buildList {
+        add(
+            HeroPillarMetric(
+                label = heroTasksLabel,
+                valueText = "${dayTasks.count { it.done }}/${dayTasks.size}",
+                progress = uiState.metrics.tasksPct / 100f,
+                accent = colors.accentWork,
+                softBg = colors.pastelSage,
+                icon = Icons.Outlined.TaskAlt,
+                onClick = {
+                    if (TabId.WORK in enabledTabIds) {
+                        onNavigate(TabId.WORK)
+                    } else {
+                        onQuickAdd()
+                    }
+                }
+            )
+        )
+        add(
+            HeroPillarMetric(
+                label = heroCalLabel,
+                valueText = if (selectedDayEvents.isNotEmpty()) {
+                    "${selectedDayEvents.size}"
+                } else {
+                    "${planner.schedule.count { log.doneScheduleIds.contains(it.id) }}/${planner.schedule.size}"
+                },
+                progress = if (selectedDayEvents.isNotEmpty()) 1f else uiState.metrics.schedulePct / 100f,
+                accent = colors.accentWater,
+                softBg = colors.pastelSky,
+                icon = Icons.Outlined.CalendarMonth,
+                onClick = {
+                    if (TabId.CALENDAR in enabledTabIds) {
+                        onNavigate(TabId.CALENDAR)
+                    } else {
+                        onOpenReminders()
+                    }
+                }
+            )
+        )
+        if (TabId.HABITS in enabledTabIds) {
+            add(
+                HeroPillarMetric(
+                    label = heroHabitsLabel,
+                    valueText = "$doneHabitsCount/${planner.habits.size}",
+                    progress = uiState.metrics.habitsPct / 100f,
+                    accent = colors.accentSelfCare,
+                    softBg = colors.pastelLavender,
+                    icon = Icons.Outlined.AutoAwesome,
+                    onClick = { onNavigate(TabId.HABITS) }
+                )
+            )
+        }
+        add(
+            HeroPillarMetric(
+                label = heroWaterLabel,
+                valueText = "${log.waterGlasses}/${planner.waterGoal}",
+                progress = uiState.metrics.waterPct / 100f,
+                accent = colors.accentWater,
+                softBg = colors.pastelSky,
+                icon = Icons.Outlined.WaterDrop,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.changeWater(1)
+                }
+            )
+        )
+    }
+
+    val heroNextReminder = remember(planner, context, nowMinute) {
+        val nowMillis = System.currentTimeMillis()
+        val upcoming = ReminderNotificationHelper.getUpcomingScheduledReminders(context, planner, nowMillis)
+        val pick = upcoming.firstOrNull { !it.isDailySummary && it.triggerAtMillis <= nowMillis + 48 * 3_600_000L }
+            ?: upcoming.firstOrNull()
+        pick?.let { rem ->
+            val remAccent = when (rem.targetType) {
+                ReminderTargetType.TASK -> colors.accentWork
+                ReminderTargetType.HABIT -> colors.accentFitness
+                ReminderTargetType.EVENT -> colors.accentWater
+            }
+            HeroNextReminder(
+                timeText = rem.timeText,
+                title = rem.title,
+                remainingText = ReminderNotificationHelper.formatRemainingTime(context, rem.triggerAtMillis, nowMillis),
+                accent = remAccent
+            )
+        }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .testTag("today_screen"),
-        contentPadding = PaddingValues(bottom = 132.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Full-bleed Embedded Sky Backdrop Header + Quick Domain Chips
-        item(key = "embedded_sky_header") {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                DayArcHeroSection(
-                    dailyPct = uiState.metrics.dailyPct,
-                    dayStartMinutes = planner.dayStartMinutes,
-                    dayEndMinutes = planner.dayEndMinutes
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MiniStatChip(
-                        stringResource(R.string.today_chip_work),
-                        uiState.metrics.workPct,
-                        colors.accentWork,
-                        colors.pastelSage,
-                        Modifier.weight(1f)
-                    ) {
-                        onNavigate(TabId.WORK)
-                    }
-                    MiniStatChip(
-                        stringResource(R.string.today_chip_private),
-                        uiState.metrics.privatePct,
-                        colors.accentPrivate,
-                        colors.pastelPeach,
-                        Modifier.weight(1f)
-                    ) {
-                        taskFilter = TodayTaskFilter.PRIVATE
-                    }
-                    MiniStatChip(
-                        stringResource(R.string.today_chip_selfcare),
-                        uiState.metrics.selfCarePct,
-                        colors.accentSelfCare,
-                        colors.pastelLavender,
-                        Modifier.weight(1f)
-                    ) {
-                        onNavigate(TabId.SELFCARE)
-                    }
-                    MiniStatChip(
-                        stringResource(R.string.today_chip_fitness),
-                        uiState.metrics.fitnessPct,
-                        colors.accentFitness,
-                        colors.pastelAmber,
-                        Modifier.weight(1f)
-                    ) {
-                        onNavigate(TabId.FITNESS)
-                    }
-                }
-            }
+        // 1. Living Progress Strata Hero Card (no tab-switch replay)
+        item(key = "progress_hero_section") {
+            DayProgressHeroSection(
+                dailyPct = uiState.metrics.dailyPct,
+                pillars = heroPillars,
+                nextReminder = heroNextReminder,
+                onOpenReminders = onOpenReminders,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
 
         // 2. Swipeable Week Day Strip
@@ -340,7 +405,7 @@ fun TodayScreen(
 
         // 3. Action-First Now / Next Focus Card
         item(key = "now_next_focus_card") {
-            val focusCount = (if (nextSchedule != null) 1 else 0) + topPriorityTasks.size
+            val focusCount = selectedDayEvents.size + (if (nextSchedule != null) 1 else 0) + topPriorityTasks.size
             val badgeText = when {
                 focusCount > 0 -> stringResource(R.string.today_focus_count_badge, focusCount)
                 dayTasks.isNotEmpty() || planner.schedule.isNotEmpty() -> stringResource(R.string.today_focus_done_badge)
@@ -360,7 +425,7 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                if (nextSchedule == null && topPriorityTasks.isEmpty()) {
+                if (selectedDayEvents.isEmpty() && nextSchedule == null && topPriorityTasks.isEmpty()) {
                     if (dayTasks.isEmpty() && planner.schedule.isEmpty()) {
                         CompactEmptyHintRow(
                             icon = Icons.Outlined.WbTwilight,
@@ -388,6 +453,61 @@ fun TodayScreen(
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedDayEvents.forEach { ev ->
+                            val evAccent = when (ev.category) {
+                                EventCategory.WORK -> colors.accentWork
+                                EventCategory.PRIVATE -> colors.accentPrivate
+                                EventCategory.FITNESS -> colors.accentFitness
+                                EventCategory.SELFCARE -> colors.accentSelfCare
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(evAccent.copy(alpha = if (colors.isDark) 0.20f else 0.10f))
+                                    .border(1.dp, evAccent.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onLongPress(LongPressItem.EventItem(ev))
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.cardSolid.copy(alpha = 0.88f)
+                                ) {
+                                    Text(
+                                        text = ev.reminderTime?.takeIf { it.isNotBlank() }
+                                            ?: stringResource(R.string.today_event_all_day),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = evAccent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                                Text(
+                                    text = ev.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = evAccent.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = stringResource(ev.category.labelRes),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = evAccent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
                         if (nextSchedule != null) {
                             Row(
                                 modifier = Modifier
@@ -900,7 +1020,7 @@ fun TodayScreen(
         }
 
         // Optional Finance Card on Today
-        if (planner.showFinanceCardOnToday) {
+        if (planner.showFinanceCardOnToday && TabId.FINANCE in enabledTabIds) {
             item(key = "finance_today_card") {
                 val monthKey = DateUtils.getMonthKey(selectedIso)
                 val monthExp = planner.expenses.filter { it.date.startsWith(monthKey) }.sumOf { it.amount }
@@ -1080,42 +1200,6 @@ private fun CollapsibleTaskList(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MiniStatChip(
-    label: String,
-    pct: Int,
-    accent: Color,
-    pastelBg: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = ZenTheme.colors
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = pastelBg.copy(alpha = if (colors.isDark) 0.9f else 0.85f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.22f))
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.today_pct_badge, pct),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = accent
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = colors.inkMuted,
-                maxLines = 1
-            )
         }
     }
 }
